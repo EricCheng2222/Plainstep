@@ -1,8 +1,10 @@
-"""Standalone Python and synthesizable Verilog-2005 backends."""
+"""Output selection and the Python and synthesizable Verilog-2005 backends."""
 
 import json
 from pathlib import Path
 
+from .c_runner import main_source
+from .cgen import C
 from .ir import BOOL, Model
 
 _OPERATORS = {
@@ -200,17 +202,27 @@ class Verilog:
         return "\n".join(lines)
 
 
-def emit(model, directory):
+def emit(model, directory, *, target="legacy"):
+    """The two-argument Python API retains its original three return paths."""
+    if target not in ("all", "legacy", "c", "python", "verilog", "json"):
+        raise ValueError(f"unknown target {target!r}")
+    files = {}
+    if target in ("all", "legacy", "python"):
+        files[".py"] = python_source(model)
+    if target in ("all", "legacy", "verilog"):
+        files[".v"] = Verilog(model).source()
+    if target in ("all", "legacy", "json"):
+        files[".json"] = json.dumps(model.to_dict(), ensure_ascii=False, indent=2) + "\n"
+    if target in ("all", "c"):
+        c = C(model)
+        files[".h"] = c.header()
+        files[".c"] = c.source()
+        files["_main.c"] = main_source(model)
     target = Path(directory)
     target.mkdir(parents=True, exist_ok=True)
-    files = {
-        "py": python_source(model),
-        "v": Verilog(model).source(),
-        "json": json.dumps(model.to_dict(), ensure_ascii=False, indent=2) + "\n",
-    }
     paths = []
     for suffix, content in files.items():
-        path = target / f"{model.name}.{suffix}"
+        path = target / f"{model.name}{suffix}"
         path.write_text(content, encoding="utf-8")
         paths.append(path)
     return paths

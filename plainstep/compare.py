@@ -15,6 +15,8 @@ from pathlib import Path
 
 import z3
 
+from .c_runner import comparison_source
+from .cgen import C
 from .codegen import ports
 from .ir import BOOL, SpecError
 from .runtime import evaluate, transition, validate
@@ -71,6 +73,120 @@ def compare_python(model, path, limit=1_000_000):
     if not count:
         return Comparison("inconsistent", "assumptions permit no input")
     return Comparison("exhaustive", f"reset and all {count} legal state/input pairs agree")
+
+
+def _c_records(model, stream):
+    """Compare an independently compiled traversal of the finite domain in order."""
+
+    def record():
+        line = stream.readline()
+        if not line:
+            raise SpecError("C adapter stopped before producing all records")
+        if line == b"rejected\n":
+            return None
+        try:
+            return json.loads(line)
+        except ValueError as err:
+            raise SpecError("invalid output from C driver. Keep adapter stdout empty") from err
+
+    initial = record()
+    validate(model.states, initial, "C initial")
+    if initial != model.initial():
+        return Comparison("different", f"reset expected {model.initial()}, got {initial}")
+    count = 0
+    rejected = 0
+    for inputs in _values(model.inputs):
+        for state in _values(model.states):
+            actual = record()
+            env, following = transition(model, state, inputs)
+            if any(not evaluate(c.test, env) for c in model.assumptions):
+                if actual is not None:
+                    return Comparison(
+                        "different", f"state {state}, illegal inputs {inputs} accepted"
+                    )
+                rejected += 1
+                continue
+            if actual is None:
+                return Comparison("different", f"state {state}, legal inputs {inputs} rejected")
+            if not isinstance(actual, dict) or actual.keys() != {"outputs", "next"}:
+                raise SpecError("malformed C driver record")
+            try:
+                validate(model.outputs, actual["outputs"], "outputs")
+                validate(model.states, actual["next"], "next")
+            except SpecError as err:
+                return Comparison("different", f"state {state}, inputs {inputs}, {err}")
+            expected = {"outputs": {s.name: env[s.name] for s in model.outputs}, "next": following}
+            if actual != expected:
+                return Comparison(
+                    "different",
+                    f"state {state}, inputs {inputs}, expected {expected}, got {actual}",
+                )
+            count += 1
+    if stream.read(1):
+        raise SpecError("extra C driver output. Keep adapter stdout empty")
+    if not count:
+        return Comparison("inconsistent", "assumptions permit no input")
+    detail = f"reset and all {count} legal state/input pairs agree"
+    if rejected:
+        detail += f", {rejected} disallowed pairs rejected"
+    return Comparison("exhaustive", detail)
+
+
+def compare_c(model, path, limit=1_000_000, cc="cc"):
+    """Build and execute trusted C in a separate process, without a foreign-function ABI."""
+    total = math.prod(s.type.size for s in model.inputs + model.states)
+    if total > limit or total >= 1 << 64:
+        return Comparison(
+            "unknown", f"{total} state/input pairs exceed the limit of {min(limit, (1 << 64) - 1)}"
+        )
+    compiler = shutil.which(cc)
+    if not compiler:
+        raise SpecError(f"cannot find C compiler {cc!r}. Select one with --cc")
+    with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryFile() as output:
+        root = Path(directory)
+        (root / f"{model.name}.h").write_text(C(model).header(), encoding="utf-8")
+        shutil.copyfile(path, root / "adapter.c")
+        (root / "driver.c").write_text(comparison_source(model), encoding="utf-8")
+        executable = root / "check"
+        try:
+            build = subprocess.run(
+                [
+                    str(Path(compiler).resolve()),
+                    "-std=c11",
+                    "-O2",
+                    "adapter.c",
+                    "driver.c",
+                    "-o",
+                    str(executable),
+                ],
+                cwd=root,
+                capture_output=True,
+                timeout=60,
+                text=True,
+                check=False,
+            )
+            if build.returncode:
+                raise SpecError("C compilation failed. " + (build.stderr or build.stdout).strip())
+            run = subprocess.run(
+                [str(executable)],
+                cwd=root,
+                stdin=subprocess.DEVNULL,
+                stdout=output,
+                stderr=subprocess.PIPE,
+                timeout=120,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as err:
+            raise SpecError(
+                f"C compilation or execution timed out after {err.timeout} seconds"
+            ) from None
+        if run.returncode:
+            raise SpecError(
+                f"C adapter exited with status {run.returncode}. "
+                + run.stderr.decode(errors="replace").strip()
+            )
+        output.seek(0)
+        return _c_records(model, output)
 
 
 # Restrict the proof to combinational cells with total two-valued semantics.

@@ -2,7 +2,7 @@
 
 ## Shared vocabulary
 
-Compile a document with `plainstep compile examples/buffer.english -o build`. The compiler uses the same typed model for all targets. A leading article is removed from English names. Words are joined into PascalCase for the system and lowercase with underscores for signals. The model's `phrases` dictionary maps symbols back to their original terms. Collisions are errors.
+Compile a document with `plainstep compile examples/buffer.english -o build`. The default emits all targets. Select one with `--target c`, `--target python`, `--target verilog` or `--target json`. The compiler uses the same typed model for all targets. A leading article is removed from English names. Words are joined into PascalCase for the system and lowercase with underscores for signals. The model's `phrases` dictionary maps symbols back to their original terms. Collisions are errors.
 
 | English | Symbol | Verilog step port |
 | --- | --- | --- |
@@ -59,6 +59,42 @@ plainstep compare-python examples/buffer.english examples/implementations/buffer
 
 The checker calls `initial` and compares the returned values of `step` over all typed state/input pairs satisfying the assumptions, including unreachable states. This is exhaustive finite testing under the contract that the function is pure, deterministic, total, and has no hidden state. It cannot establish these conditions or verify arbitrary Python semantics. There is a default limit of one million raw state/input pairs before filtering. Increase `--limit` explicitly if affordable. Larger domains return `UNKNOWN` without sampling.
 
+## C11
+
+```sh
+plainstep compile examples/buffer.english --target c -o build
+cc -std=c11 -O2 -Wall -Wextra build/OneWordBuffer.c build/OneWordBuffer_main.c -o build/buffer
+printf '1 0 42\n1 0 91\n1 1 91\n0 1 0\n' | build/buffer > build/c-trace.jsonl
+plainstep run examples/buffer.english build/c-trace.jsonl
+plainstep compare-c examples/buffer.english build/OneWordBuffer.c
+```
+
+The generated header and implementation can be used in another program with no Python dependency. The separate `_main.c` file is an optional command-line runner. It reads one line per step, with whitespace-separated unsigned decimal values in declaration order. Use 0 or 1 for a fact and the zero-based declaration index for a choice. For this buffer the order is offer, accept, incoming word. For zero inputs send a blank line per step. The runner emits JSON Lines containing inputs, old-state outputs and next state. A malformed row or a violated assumption stops the runner with status 2. Replay the JSON Lines in Plainstep to check the requirements, including temporal conditions.
+
+For embedding, include the generated header, link only the implementation and supply both destination pointers.
+
+```c
+#include "OneWordBuffer.h"
+
+int main(void) {
+    ps_OneWordBuffer_State state = ps_OneWordBuffer_initial();
+    ps_OneWordBuffer_Inputs inputs = {
+        .i_sender_is_offering_a_word = true,
+        .i_receiver_is_ready = false,
+        .i_incoming_word = 42
+    };
+    ps_OneWordBuffer_Outputs outputs;
+    if (!ps_OneWordBuffer_step(state, inputs, &outputs, &state)) return 2;
+    return outputs.o_word_is_available || state.s_stored_word != 42;
+}
+```
+
+State and inputs are passed by value. The next-state destination can be the same state variable. A false return signals a null destination, invalid numeric or choice value, or assumption violation. Neither destination changes on rejection. The library uses fixed-size values and no dynamic allocation.
+
+Facts use `bool`. Choice constants use the prefix `ps_<Name>_choice_`. Choices and unsigned words up to 64 bits use `uint64_t`. Wider values use a `ps_<Name>_Word` with eight 32-bit unsigned limbs, least significant first. Set unused high bits to zero. Arithmetic wraps after each operation at its declared width. The target needs a C11 implementation with exact 32-bit and 64-bit unsigned integer types.
+
+The [handwritten C buffer](../examples/implementations/buffer.c) demonstrates the same interface. `compare-c` compiles a trusted, self-contained C source file against a fresh header in a temporary directory and runs a separate enumeration program. Use `--cc clang` or another C compiler executable if needed. Leave standard output to the checker. The adapter must accept legal pairs and reject pairs excluded by assumptions. The same one-million-pair default and `--limit` option apply as for Python. This is exhaustive testing of the compiled binary under an explicit, deterministic state contract. It cannot rule out undefined behavior, hidden state, or differences between compilers. Only execute trusted C code.
+
 ## Verilog-2005
 
 `build/OneWordBuffer.v` contains two modules. Both use unsigned packed words with bit 0 least significant. Booleans use one bit. Enum values are their zero-based declaration indices, using the minimum width. Drive only valid encodings on normal cycles.
@@ -111,4 +147,4 @@ See [the IR types](../plainstep/ir.py) and [the reference interpreter](../plains
 
 ## Command status
 
-Status 0 indicates success, 1 indicates a failed check, incomplete proof or missing strict goal, and 2 indicates a usage, compilation, input, trace comparison or tool error. A successful `check` means the source is well formed. Use `prove` to verify claims. The `--python` and `--verilog` options on `prove` include implementation checks in the report and command status, independently of the safety result.
+Status 0 indicates success, 1 indicates a failed check, incomplete proof or missing strict goal, and 2 indicates a usage, compilation, input, trace comparison or tool error. A successful `check` means the source is well formed. Use `prove` to verify claims. The `--python`, `--c` and `--verilog` options on `prove` include implementation checks in the report and command status, independently of the safety result.

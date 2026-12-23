@@ -37,7 +37,8 @@ def arguments():
     probe.add_argument(
         "--timeout", type=positive, default=5000, help="milliseconds per solver query"
     )
-    build = command("compile", "Emit typed JSON IR, Python and Verilog-2005")
+    build = command("compile", "Emit C11, Python, Verilog-2005 and typed JSON IR")
+    build.add_argument("--target", choices=("all", "c", "python", "verilog", "json"), default="all")
     build.add_argument("-o", "--out", type=Path, default=Path("build"), help="output directory")
     run = command("run", "Replay JSON Lines from reset, checking any supplied observations")
     run.add_argument("trace", nargs="?", default="-", help="JSONL file or - for stdin")
@@ -62,6 +63,10 @@ def arguments():
     )
     proof.add_argument("--verilog", type=Path, help="also check this Verilog implementation")
     proof.add_argument(
+        "--c", type=Path, help="also compile and execute this trusted C implementation"
+    )
+    proof.add_argument("--cc", default="cc", help="C compiler executable (default cc)")
+    proof.add_argument(
         "--clocked",
         action="store_true",
         help="include reset and clocked state in the Verilog check",
@@ -70,7 +75,15 @@ def arguments():
         "--limit",
         type=positive,
         default=1_000_000,
-        help="maximum raw Python state/input combinations",
+        help="maximum raw C or Python state/input combinations",
+    )
+    c = command(
+        "compare-c", "Exhaustively check a trusted C11 file (compiles and executes its code)"
+    )
+    c.add_argument("adapter", type=Path, help="trusted C source implementing the generated header")
+    c.add_argument("--cc", default="cc", help="C compiler executable (default cc)")
+    c.add_argument(
+        "--limit", type=positive, default=1_000_000, help="maximum raw state/input combinations"
     )
     py = command("compare-python", "Exhaustively check a trusted Python file (executes its code)")
     py.add_argument(
@@ -95,13 +108,13 @@ def _trace(path, frames):
 
 
 def _prove(args, m, source):
-    from .compare import compare_python, compare_verilog
+    from .compare import compare_c, compare_python, compare_verilog
     from .proof import prove
     from .review import write_review
 
     if args.clocked and not args.verilog:
         raise SpecError("--clocked needs --verilog")
-    sources = [p for p in (args.spec, args.python, args.verilog) if p]
+    sources = [p for p in (args.spec, args.python, args.c, args.verilog) if p]
     destinations = [p for p in (args.smt2, args.report) if p]
     if args.traces:
         destinations.append(args.traces / "failure.jsonl")
@@ -132,15 +145,16 @@ def _prove(args, m, source):
         else:
             print(f"UNWITNESSED {kind} {goal.label!r} in {result.depth} steps")
     comparisons = []
-    for language, path in (("Python", args.python), ("Verilog", args.verilog)):
+    for language, path in (("Python", args.python), ("C", args.c), ("Verilog", args.verilog)):
         if not path:
             continue
         digest = sha256(path.read_bytes()).hexdigest()
-        check = (
-            compare_python(m, path, args.limit)
-            if language == "Python"
-            else compare_verilog(m, path, args.timeout, args.clocked)
-        )
+        if language == "Python":
+            check = compare_python(m, path, args.limit)
+        elif language == "C":
+            check = compare_c(m, path, args.limit, args.cc)
+        else:
+            check = compare_verilog(m, path, args.timeout, args.clocked)
         if digest != sha256(path.read_bytes()).hexdigest():
             raise SpecError(f"{path} changed during verification")
         print(language, check.status.upper(), check.detail)
@@ -196,7 +210,7 @@ def main(argv=None):
 
             print(Reading(model).text())
         elif args.command == "compile":
-            for path in emit(model, args.out):
+            for path in emit(model, args.out, target=args.target):
                 print(path)
         elif args.command == "run":
             if args.trace == "-":
@@ -212,10 +226,12 @@ def main(argv=None):
             print(result.describe(model))
             return int(result.status != "unique")
         else:
-            from .compare import compare_python, compare_verilog
+            from .compare import compare_c, compare_python, compare_verilog
 
             if args.command == "compare-python":
                 result = compare_python(model, args.adapter, args.limit)
+            elif args.command == "compare-c":
+                result = compare_c(model, args.adapter, args.limit, args.cc)
             else:
                 result = compare_verilog(model, args.adapter, args.timeout, args.clocked)
             print(result.status.upper(), result.detail)

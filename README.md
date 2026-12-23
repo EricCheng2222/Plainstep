@@ -1,6 +1,6 @@
 # Plainstep
 
-Plainstep is a **controlled subset of English** for specifying what a system observes, remembers, reports and must do. The English document is the human-facing intermediate representation. The compiler gives its sentences a precise meaning and produces a typed JSON model, executable Python, synthesizable Verilog and proof queries.
+Plainstep is a **controlled subset of English** for specifying what a system observes, remembers, reports and must do. The English document is the human-facing intermediate representation. The compiler gives its sentences a precise meaning and produces a typed JSON model, standalone C11 and Python, synthesizable Verilog and proof queries.
 
 Here is a complete specification. You can paste it into a file called `counter.english`.
 
@@ -25,6 +25,18 @@ Show an example where the count is three.
 
 The purpose sentence is for people. A human still has to ask whether the obligations capture everything the author meant. For example, a counter that never increments would satisfy the safety requirement above. The final sentence asks the solver to demonstrate that three can actually be reached.
 
+## What is verified?
+
+| Level | Evidence and limits |
+| --- | --- |
+| English and intent | A person checks the compiler's readback, examples and assumptions. The purpose sentence is never a theorem. |
+| Typed behavioral model | Z3 checks safety by induction. A successful proof covers executions of arbitrary length under the assumptions. A bounded search alone can find a bug or return unknown. |
+| Completeness of local claims | Optional `challenge` checks whether the same local claims allow different outputs or next state, given the fixed inputs, state and local definitions. Delayed responses are outside this check. |
+| Verilog | Yosys and Z3 check equality of the supported two-valued transition logic. `--clocked` adds rising-edge state and synchronous reset. This excludes physical timing and analog effects. |
+| C and Python | The comparison commands execute trusted code on a finite domain. A passing exhaustive run depends on a pure, deterministic step function. It gives no proof of C memory safety, compiler correctness or arbitrary binaries. |
+
+See [Semantics and evidence](docs/semantics.md) for proof obligations and the trusted components.
+
 ## Try it
 
 Use Python 3.11 or newer. From the project directory, run the following commands on macOS or Linux.
@@ -39,26 +51,41 @@ plainstep run examples/buffer.english examples/buffer.jsonl
 
 Alternatively, install with `python -m pip install -e '.[rtl]'` in a virtual environment. The optional `rtl` extra supplies Yosys for comparing Verilog. Without it, `python -m pip install -e .` supports the compiler, simulator, proof checker and Python comparisons. `python -m plainstep` also works as the command.
 
-### Review the English and two independent implementations
+### Compile English into a C program
+
+The [visitor counter](examples/counter.english) accepts two input flags in declaration order. The first indicates an arrival and the second a departure. Try two arrivals followed by a departure.
+
+```sh
+plainstep compile examples/counter.english --target c -o build
+cc -std=c11 -Wall -Wextra build/VisitorCounter.c build/VisitorCounter_main.c -o build/visitors
+printf '1 0\n1 0\n0 1\n' | build/visitors
+plainstep compare-c examples/counter.english build/VisitorCounter.c
+```
+
+The displayed count is 0, 1, 2 before the updates. The new count is 1, 2, 1. To run the [checked-in C example](examples/c) with just a C compiler, use the same `cc` command with both source paths under `examples/c/` and choose `-o visitors`. See [the C interface](docs/integration.md#c11) for embedding and trace replay.
+
+### Review the English and three independent implementations
 
 ```sh
 plainstep prove examples/buffer.english --strict --challenge \
   --python examples/implementations/buffer.py \
+  --c examples/implementations/buffer.c \
   --verilog examples/implementations/buffer.v \
   --report build/OneWordBuffer.html \
   --traces build/one-word-buffer \
   --smt2 build/OneWordBuffer.smt2
 ```
 
-Open `build/OneWordBuffer.html` locally. It contains the source, the compiler's interpretation, proof scope, implementation results, concrete examples, review checkboxes and downloadable notes. It needs no server. The command **executes the specified Python file**. Use trusted adapters.
+Open `build/OneWordBuffer.html` locally. It contains the source, the compiler's interpretation, proof scope, implementation results, concrete examples, review checkboxes and downloadable notes. It needs no server. The command **executes the specified Python and C code**. Use trusted adapters.
 
-For this buffer, fourteen safety requirements hold by induction. All fifteen trigger and scenario goals have witnesses. The claims uniquely determine the outputs and next state. The handwritten Python model agrees at reset and on all 524,288 typed state/input pairs. Z3 proves equality of the handwritten Verilog step module for all such pairs.
+For this buffer, fourteen safety requirements hold by induction. All fifteen trigger and scenario goals have witnesses. The claims uniquely determine the outputs and next state. The handwritten Python and C models agree at reset and on all 524,288 typed state/input pairs. Z3 proves equality of the handwritten Verilog step module for all such pairs.
 
 The compiler also generates a clocked module. To check its synchronous reset and rising-edge behavior, run
 
 ```sh
 plainstep compare-verilog examples/buffer.english build/OneWordBuffer.v --clocked
 plainstep compare-python examples/buffer.english build/OneWordBuffer.py
+plainstep compare-c examples/buffer.english build/OneWordBuffer.c
 ```
 
 ### Find a missing requirement
@@ -111,4 +138,4 @@ ruff check plainstep tests
 ruff format --check plainstep tests
 ```
 
-The test suite includes both successful and intentionally broken proofs, input validation, program mutations, Python enumeration, Z3 replay and RTL comparisons. For two additional simulation tests install Icarus Verilog with `iverilog` and `vvp` on `PATH`. Tool-dependent tests report skips when their tools are unavailable.
+The test suite includes both successful and intentionally broken proofs, input validation, program mutations, C and Python enumeration, Z3 replay and RTL comparisons. C tests use a C11 compiler called `cc`. For two additional simulation tests install Icarus Verilog with `iverilog` and `vvp` on `PATH`. Tool-dependent tests report skips when their tools are unavailable.
