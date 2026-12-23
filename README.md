@@ -1,8 +1,41 @@
 # Plainstep
 
-Plainstep is a **controlled subset of English** for specifying what a system observes, remembers, reports and must do. The English document is the human-facing intermediate representation. The compiler gives its sentences a precise meaning and produces a typed JSON model, standalone C11 and Python, synthesizable Verilog and proof queries.
+Plainstep lets you write one specification in **controlled English** and compile it into **Python, C11, and synthesizable Verilog**.
 
-Here is a complete specification. You can paste it into a file called `counter.english`.
+## Why Plainstep?
+
+The goal is to let people review the same rules that drive the software and hardware. A small, precise subset of English describes what the system observes, remembers, reports, and must do.
+
+```text
+              Human intent
+                   |
+                   v
+       Controlled English spec <------- Human review
+                   |                         ^
+           Parse and type-check              |
+                   v                         |
+           Typed model (IR) -------> Check requirements
+                   |                      with Z3
+             Generate code
+                   |
+        +----------+----------+
+        v          v          v
+      Python      C11      Verilog
+        |          |          |
+        +----------+----------+
+                   v
+     Check each target against the IR
+```
+
+The compiler turns the English specification into a typed intermediate representation (IR) that you can inspect as JSON. The proof checks run separately from compilation.
+
+- **Did we describe what we meant?** People review the compiler's interpretation, examples, and counterexamples.
+- **Do the rules satisfy the requirements?** Z3 checks the model against the obligations written in the specification.
+- **Does the generated code match the model?** Each target has its own equivalence check against the IR.
+
+## A two-bit counter
+
+Save this complete specification as `counter.english`.
 
 ```text
 This specification describes a two-bit counter.
