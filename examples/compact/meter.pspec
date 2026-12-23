@@ -1,0 +1,18 @@
+spec Meter.
+intent "Add two unsigned bytes. Keep the carry flag and the wrapped low byte together in a nine-bit report".
+
+input left is unsigned 8.
+input right is unsigned 8.
+output total is unsigned 9.
+output carry is boolean.
+output low is unsigned 8.
+
+let exact be resize(left, 9) plus resize(right, 9).
+emit carry as bit 8 of exact.
+emit low as left plus right.
+emit total as concat(if carry then resize(1, 1) else resize(0, 1), low).
+
+require "No precision loss" that total is exact.
+require "Detect wrap" that carry is (low is less than left).
+cover "Maximum input" when left is 255 and right is 255.
+cover "Only the carry remains" when carry and low is 0.

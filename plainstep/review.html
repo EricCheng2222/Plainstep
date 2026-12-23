@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>@@name@@ · Plainstep review</title>
+<style>
+:root{--ink:#142d32;--muted:#51696a;--border:#d8e0da;--teal:#046455;--paper:#f7f8f4;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main,header>div{width:min(1040px,92%);margin:auto}
+header{background:var(--ink);color:white;padding:30px 0 42px}header p{max-width:70ch;font-size:1.18rem;color:#daebe6;margin:0}
+header .tag{color:#ace3cf} .tag{font:600 .75rem/1.5 var(--mono);color:var(--teal);text-transform:uppercase;letter-spacing:.075em}
+h1,h2,h3{line-height:1.18;letter-spacing:-.025em;overflow-wrap:anywhere}h1{font-size:clamp(2.3rem,6vw,4rem);margin:.4em 0 .23em}h2{margin:0 0 16px;font-size:1.6rem}h3{font-size:1.2rem;margin:12px 0}
+section{margin:34px 0}article,.card{border:1px solid var(--border);border-radius:12px;background:white;padding:20px;margin:14px 0;overflow-wrap:anywhere}
+p{margin:10px 0}.result{border-left:5px solid #976913}.proved{border-left-color:#098467}.refuted,.inconsistent{border-left-color:#ba4426}.result h2{font-size:1.28rem}
+.row,.stats{display:flex;gap:10px 22px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.stats{justify-content:flex-start;color:var(--muted);font-size:.92rem}.stats b{color:var(--ink);font-size:1.1rem}
+.muted,label,small{color:var(--muted)}label{cursor:pointer;font-size:.94rem}input{accent-color:var(--teal);vertical-align:middle;width:18px;height:18px}
+.warn{background:#fff2d6;color:#77420d;padding:12px;border-radius:6px}summary{cursor:pointer;color:var(--teal);font-weight:600;padding:6px 0}
+.scroll{overflow:auto;border:1px solid var(--border);border-radius:8px;margin-top:10px;background:white}
+table{border-collapse:collapse;width:100%;text-align:left;font: .86rem/1.55 var(--mono)}
+td,th{padding:10px 12px;vertical-align:top;white-space:nowrap}th{background:#ecf2ed;font-family:inherit}tbody tr+tr{border-top:1px solid var(--border)}td.notes{white-space:normal;min-width:180px;font-family:inherit}
+pre{padding:14px;border-radius:6px;background:#eef3ee;white-space:pre-wrap;overflow-wrap:anywhere;font: .91rem/1.6 var(--mono)}
+textarea{width:100%;font:inherit;resize:vertical;min-height:104px;margin:12px 0;padding:12px;border-radius:8px;border:1px solid #879d98}
+button{border:none;border-radius:7px;padding:11px 18px;color:white;background:var(--teal);font:inherit;font-weight:600;cursor:pointer}
+footer{padding:15px 0 38px;color:var(--muted);font:.76rem/1.6 var(--mono);overflow-wrap:anywhere}
+@media(max-width:560px){article,.card{padding:14px}main,header>div{width:93%}.row{gap:6px}}
+@media print{article,section.card{break-inside:avoid}button{display:none}header,header p{background:white;color:black}table{font-size:8pt}td,th{white-space:normal}.scroll{overflow:visible}}
+</style>
+</head>
+<body>
+<header><div><span class="tag">Plainstep / Intent review</span><h1>@@heading@@</h1><p>@@intent@@</p></div></header>
+<main>
+<section class="card result @@status@@">
+<h2>@@summary@@</h2>
+<div class="stats"><span><b>@@assumptions@@</b></span><span><b>@@checks@@</b></span><span><b>@@goals@@</b> scenarios and triggers witnessed</span></div>
+<p class="muted">The result concerns the claims written in this spec, under its assumptions. Review the intended behavior, omissions and implementation separately.</p>
+@@warning@@
+</section>
+@@failure@@
+@@challenge@@
+@@implementations@@
+<section>
+<h2>What changes in a step?</h2>
+<p>Read inputs and current state together. Observe outputs before the update. The first matching branch wins for each state variable. All updates take effect together. Unsigned arithmetic wraps at the declared width.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Role</th><th>Phrase</th><th>Identifier</th><th>Type</th><th>Initial / value</th></tr></thead><tbody>@@signals@@</tbody></table></div>
+<details><summary>Read the original specification</summary><pre>@@source@@</pre></details>
+<details open><summary>How the compiler interpreted the rules</summary><pre>@@reading@@</pre></details>
+</section>
+<section>
+<h2>Review the claims</h2>
+<p>Check each condition against your intent. Look for missing cases and assumptions that exclude real inputs. Step 0 starts from reset. A trigger trace ends when the trigger fires. A response may still be pending.</p>
+@@claims@@
+</section>
+<section class="card" id="review" data-evidence="@@evidence@@" data-labels="@@labels@@">
+<h2>Reviewer notes</h2>
+<label for="notes">Which cases still need a decision or a new requirement?</label>
+<textarea id="notes"></textarea>
+<div class="row"><span id="count" aria-live="polite"></span><button id="save">Download review notes</button></div>
+<p><small>Checks and notes stay on this page until you download them. Closing or refreshing may discard them.</small></p>
+</section>
+<footer>Plainstep 0.1 · SHA-256 of normalized source<br>@@digest@@</footer>
+</main>
+<script>
+const boxes = Array.from(document.querySelectorAll('input[data-id]'));
+const labels = JSON.parse(document.getElementById('review').dataset.labels);
+function updateCount(){
+  document.getElementById('count').textContent = boxes.filter(b=>b.checked).length + ' of ' + boxes.length + ' reviewed';
+}
+boxes.forEach(b=>b.addEventListener('change',updateCount));
+updateCount();
+document.getElementById('save').addEventListener('click',()=>{
+  const record = {spec:'@@name@@', sha256:'@@digest@@', result:'@@status@@', uniqueness:'@@uniqueness@@',
+    implementations:JSON.parse(document.getElementById('review').dataset.evidence),
+    claims:boxes.map((box,i)=>({label:labels[i],reviewed:box.checked})),
+    notes:document.getElementById('notes').value};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url; link.download='@@name@@-review.json'; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+</script>
+</body>
+</html>

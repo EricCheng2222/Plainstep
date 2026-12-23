@@ -1,0 +1,113 @@
+(* Plainstep 0.1 — controlled English, canonical surface grammar.
+   Quoted text is literal. Commas concatenate, | separates alternatives,
+   [ ] means optional, { } means zero or more, and ? ? marks a lexical
+   or vocabulary-dependent rule. Each production ends with a semicolon.
+   Whitespace between words is implicit. Periods and commas inside quotes
+   are actual punctuation. See english.md for examples and type rules.
+
+   The English parser uses a vocabulary built from the document, not an
+   EBNF parser generator. This grammar describes the supported forms.
+   Matching is case insensitive. Blank lines do not delimit blocks.
+   A # comment runs to the end of its line. *)
+
+document = title, [ purpose ], sentence, { sentence } ;
+title = "This specification describes", phrase, "." ;
+purpose = "Its purpose is", prose, "." ;
+sentence = declaration | definition | transition | claim ;
+
+(* Introduce inputs, registered state and observable results. *)
+declaration = "The system observes", item, "."
+            | "The system remembers", remembered_item, ".", initial
+            | "The system reports", item, "." ;
+item = "whether", fact | quantity | enumeration ;
+remembered_item = "whether", property_fact | quantity | enumeration ;
+initial = "Initially,", state_subject, "is", initial_value, "." ;
+initial_value = number | choice | property_value ;
+
+fact = property_fact | event ;
+event = ? a phrase without the standalone word "is", e.g. "a pulse arrives" ? ;
+property_fact = subject, "is", property, [ "or", property ] ;
+quantity = noun, "as", ( "a" | "an" ), width, "-bit unsigned number" ;
+width = ? number from 1 through 256, attached directly to "-bit" ? ;
+enumeration = noun, ", which can be", choice, { ",", choice },
+              [ "," ], "or", choice ;
+choice = phrase ;
+noun = ? a phrase without the standalone word "is" ? ;
+subject = phrase ;
+property = phrase ;
+
+(* A new fact defined with "exactly when" is local. A reported fact
+   is defined by its positive form. Every report has one definition. *)
+definition = fact, "exactly when", condition, "."
+           | reported_value, "equals", expression, "." ;
+reported_value = ? the name of a declared numeric or choice output ? ;
+
+(* A single group writes exactly one remembered subject. Test the
+   guards in order. Compute every group from the same old state. *)
+transition = "At every step,", action, "."
+           | "When", condition, ",", action, ".",
+             { "Otherwise, when", condition, ",", action, "." },
+             "Otherwise,", action, "." ;
+action = state_subject, ( "becomes", assigned_value
+                        | "increases by", expression
+                        | "decreases by", expression
+                        | "stays the same" ) ;
+state_subject = ? noun or subject of a remembered value ? ;
+assigned_value = property_value | expression ;
+property_value = ? declared property of this fact, optionally prefixed by "not" ? ;
+
+(* Assumptions depend only on inputs. Invariants depend only on state.
+   Derived definitions may be used subject to those same restrictions. *)
+claim = "Assume that", [ "if", condition, "," ], condition, "."
+      | "At all times,", observation, "."
+      | "Whenever", condition, ",", ( observation, [ deadline ] | change ), "."
+      | observation, "."
+      | change, "."
+      | "It must be true that", condition, "."
+      | "Show an example where", condition, "." ;
+
+observation = subject, "must", ( [ "not" ], "be able to", capability
+                               | [ "not" ], "be", property
+                               | [ "not" ], "be", expression
+                               | "be", qualifier, expression
+                               | "equal", expression
+                               | "differ from", expression
+                               | "not exceed", expression ) ;
+capability = ? the words after "can" in a bound capability fact ? ;
+qualifier = "equal to" | "not equal to" | "at least" | "at most"
+          | "less than" | "greater than" ;
+change = state_subject, "must", ( [ "not" ], "become", assigned_value
+                               | "increase by", expression
+                               | "decrease by", expression
+                               | "stay the same" ) ;
+deadline = "within", ( ( "one" | "1" ), "step" | plural_steps, "steps" ) ;
+plural_steps = ? number from 2 through 65535 ? ;
+
+(* A condition is an expression of Boolean type. Mixing "and" and "or"
+   at one nesting level is an error. Arithmetic associates to the left. *)
+condition = expression ;
+expression = comparison, [ "and", comparison, { "and", comparison }
+                         | "or", comparison, { "or", comparison } ] ;
+comparison = sum, [ relation, sum ] ;
+relation = "is" | "is not" | "is", qualifier | "equals" | "differs from" ;
+sum = product, { ( "plus" | "minus" ), product } ;
+product = atom, { "times", atom } ;
+atom = bound_phrase | number | "(", expression, ")" ;
+
+(* Resolve a complete bound phrase before splitting it into operators.
+   "the lamp is on" is one Boolean if declared as a fact. A fact of
+   the form "S is X or Y" also binds "S is Y", "S is not X" and
+   "S is not Y". "S can V" binds "S cannot V". *)
+bound_phrase = ? a declared term, choice, fact, polarity alias or local definition ? ;
+phrase = ? ASCII words separated by spaces or hyphens. Exclude standalone
+           and, or, plus, minus, times, must, exactly, equals, not.
+           The whole phrase must not be a number ? ;
+prose = ? nonempty purpose text ending before the first period or comment ? ;
+number = decimal | unit | small | tens, [ "-", unit ] ;
+decimal = ? one to eighty decimal digits, subject to the receiving type ? ;
+unit = "one" | "two" | "three" | "four" | "five" | "six" | "seven"
+     | "eight" | "nine" ;
+small = "zero" | "ten" | "eleven" | "twelve" | "thirteen" | "fourteen"
+      | "fifteen" | "sixteen" | "seventeen" | "eighteen" | "nineteen" ;
+tens = "twenty" | "thirty" | "forty" | "fifty" | "sixty" | "seventy"
+     | "eighty" | "ninety" ;

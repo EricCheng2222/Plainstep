@@ -1,0 +1,228 @@
+"""Command line entry points. Data streams go to stdout, diagnostics to stderr."""
+
+import argparse
+import json
+import sys
+from hashlib import sha256
+from pathlib import Path
+
+from .codegen import emit
+from .compiler import compile_text
+from .ir import SpecError
+from .runtime import replay
+
+
+def positive(text):
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be positive")
+    return value
+
+
+def arguments():
+    parser = argparse.ArgumentParser(
+        prog="plainstep", description="Compile and check Plainstep behavior specs."
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    def command(name, description):
+        p = commands.add_parser(name, help=description, description=description)
+        p.add_argument("spec", type=Path, help="Plainstep source file")
+        return p
+
+    command("check", "Parse, resolve and type-check a spec")
+    command("explain", "Read the compiled model back in English")
+    probe = command("challenge", "Look for a different result allowed by the same local claims")
+    probe.add_argument("--depth", type=positive, default=12, help="maximum proof and witness depth")
+    probe.add_argument(
+        "--timeout", type=positive, default=5000, help="milliseconds per solver query"
+    )
+    build = command("compile", "Emit typed JSON IR, Python and Verilog-2005")
+    build.add_argument("-o", "--out", type=Path, default=Path("build"), help="output directory")
+    run = command("run", "Replay JSON Lines from reset, checking any supplied observations")
+    run.add_argument("trace", nargs="?", default="-", help="JSONL file or - for stdin")
+    proof = command("prove", "Search for failures and examples, and prove safety by induction")
+    proof.add_argument(
+        "--depth", type=positive, default=12, help="maximum steps and induction order (default 12)"
+    )
+    proof.add_argument(
+        "--timeout", type=positive, default=5000, help="milliseconds per solver query"
+    )
+    proof.add_argument(
+        "--strict", action="store_true", help="also fail if any cover or trigger lacks a witness"
+    )
+    proof.add_argument("--smt2", type=Path, help="write replayable SMT-LIB proof queries")
+    proof.add_argument(
+        "--challenge", action="store_true", help="also require a unique local outcome"
+    )
+    proof.add_argument("--report", type=Path, help="write an offline HTML review")
+    proof.add_argument("--traces", type=Path, help="directory for replayable JSONL evidence")
+    proof.add_argument(
+        "--python", type=Path, help="also execute and check this trusted Python adapter"
+    )
+    proof.add_argument("--verilog", type=Path, help="also check this Verilog implementation")
+    proof.add_argument(
+        "--clocked",
+        action="store_true",
+        help="include reset and clocked state in the Verilog check",
+    )
+    proof.add_argument(
+        "--limit",
+        type=positive,
+        default=1_000_000,
+        help="maximum raw Python state/input combinations",
+    )
+    py = command("compare-python", "Exhaustively check a trusted Python file (executes its code)")
+    py.add_argument(
+        "adapter", type=Path, help="trusted .py file with initial() and step(state, inputs)"
+    )
+    py.add_argument(
+        "--limit", type=positive, default=1_000_000, help="maximum raw state/input combinations"
+    )
+    rtl = command("compare-verilog", "Check a Verilog implementation with Yosys and Z3")
+    rtl.add_argument("adapter", type=Path, help="self-contained .v file")
+    rtl.add_argument(
+        "--clocked",
+        action="store_true",
+        help="check the registered module, including synchronous reset",
+    )
+    rtl.add_argument("--timeout", type=positive, default=5000, help="milliseconds per solver query")
+    return parser
+
+
+def _trace(path, frames):
+    path.write_text("".join(json.dumps(f.to_dict()) + "\n" for f in frames), encoding="utf-8")
+
+
+def _prove(args, m, source):
+    from .compare import compare_python, compare_verilog
+    from .proof import prove
+    from .review import write_review
+
+    if args.clocked and not args.verilog:
+        raise SpecError("--clocked needs --verilog")
+    sources = [p for p in (args.spec, args.python, args.verilog) if p]
+    destinations = [p for p in (args.smt2, args.report) if p]
+    if args.traces:
+        destinations.append(args.traces / "failure.jsonl")
+        destinations.extend(args.traces / f"goal-{i:02}.jsonl" for i in range(1, len(m.goals) + 1))
+    paths = sources + destinations
+    if len({p.resolve() for p in paths}) != len(paths):
+        raise SpecError("choose separate paths for inputs and outputs")
+    for p in destinations:
+        p.parent.mkdir(parents=True, exist_ok=True)
+    result = prove(m, args.depth, args.timeout, args.smt2)
+    print(result.summary(m))
+    if m.assumptions:
+        print("Under assumptions " + ", ".join(repr(c.label) for c in m.assumptions))
+    if args.traces:
+        args.traces.mkdir(parents=True, exist_ok=True)
+    if result.counterexample:
+        for frame in result.counterexample:
+            print(json.dumps(frame.to_dict()))
+        if args.traces:
+            _trace(args.traces / "failure.jsonl", result.counterexample)
+    for index, goal in enumerate(m.goals, 1):
+        kind = "TRIGGER" if goal.trigger else "COVER"
+        witness = result.witnesses.get(goal.label)
+        if witness:
+            print(f"{kind} {goal.label!r} reached at step {witness[-1].step}")
+            if args.traces:
+                _trace(args.traces / f"goal-{index:02}.jsonl", witness)
+        else:
+            print(f"UNWITNESSED {kind} {goal.label!r} in {result.depth} steps")
+    comparisons = []
+    for language, path in (("Python", args.python), ("Verilog", args.verilog)):
+        if not path:
+            continue
+        digest = sha256(path.read_bytes()).hexdigest()
+        check = (
+            compare_python(m, path, args.limit)
+            if language == "Python"
+            else compare_verilog(m, path, args.timeout, args.clocked)
+        )
+        if digest != sha256(path.read_bytes()).hexdigest():
+            raise SpecError(f"{path} changed during verification")
+        print(language, check.status.upper(), check.detail)
+        comparisons.append((language, path.name, digest, check))
+    probe = None
+    if args.challenge:
+        from .challenge import challenge
+
+        probe = challenge(m, args.depth, args.timeout, proof=result)
+        print(probe.describe(m))
+    if args.report:
+        write_review(args.report, m, source, result, comparisons, probe)
+        print(f"Review written to {args.report}")
+    failed = any(check.status not in ("proved", "exhaustive") for *_, check in comparisons)
+    failed |= probe is not None and probe.status != "unique"
+    return int(failed or result.status != "proved" or (args.strict and bool(result.missing(m))))
+
+
+def _run(model, stream):
+    failed = False
+    for frame in replay(model, stream):
+        print(json.dumps(frame.to_dict()), flush=True)
+        failed |= bool(frame.failures)
+    if frame.pending:
+        print(f"PENDING at end of trace {frame.pending}", file=sys.stderr)
+    return int(failed)
+
+
+def main(argv=None):
+    args = arguments().parse_args(argv)
+    source = ""
+    try:
+        source = args.spec.read_text(encoding="utf-8")
+        model = compile_text(source)
+        if args.command == "check":
+
+            def count(group, noun):
+                return f"{len(group)} {noun}{'s' if len(group) != 1 else ''}"
+
+            print(
+                f"OK {model.name} — "
+                + ", ".join(
+                    (
+                        count(model.inputs, "input"),
+                        count(model.states, "state variable"),
+                        count(model.outputs, "output"),
+                        count(model.checks, "check"),
+                    )
+                )
+            )
+        elif args.command == "explain":
+            from .reading import Reading
+
+            print(Reading(model).text())
+        elif args.command == "compile":
+            for path in emit(model, args.out):
+                print(path)
+        elif args.command == "run":
+            if args.trace == "-":
+                return _run(model, sys.stdin)
+            with Path(args.trace).open(encoding="utf-8") as stream:
+                return _run(model, stream)
+        elif args.command == "prove":
+            return _prove(args, model, source)
+        elif args.command == "challenge":
+            from .challenge import challenge
+
+            result = challenge(model, args.depth, args.timeout)
+            print(result.describe(model))
+            return int(result.status != "unique")
+        else:
+            from .compare import compare_python, compare_verilog
+
+            if args.command == "compare-python":
+                result = compare_python(model, args.adapter, args.limit)
+            else:
+                result = compare_verilog(model, args.adapter, args.timeout, args.clocked)
+            print(result.status.upper(), result.detail)
+            return int(result.status not in ("proved", "exhaustive"))
+        return 0
+    except SpecError as err:
+        print(err.diagnostic(str(args.spec), source), file=sys.stderr)
+    except (OSError, UnicodeError) as err:
+        print(f"plainstep: {err}", file=sys.stderr)
+    return 2

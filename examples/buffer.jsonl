@@ -1,0 +1,4 @@
+{"inputs":{"sender_is_offering_a_word":true,"incoming_word":42,"receiver_is_ready":false},"outputs":{"sender_can_proceed":true,"word_is_available":false,"outgoing_word":0}}
+{"inputs":{"sender_is_offering_a_word":true,"incoming_word":91,"receiver_is_ready":false},"outputs":{"sender_can_proceed":false,"word_is_available":true,"outgoing_word":42}}
+{"inputs":{"sender_is_offering_a_word":true,"incoming_word":91,"receiver_is_ready":true},"outputs":{"sender_can_proceed":true,"word_is_available":true,"outgoing_word":42}}
+{"inputs":{"sender_is_offering_a_word":false,"incoming_word":0,"receiver_is_ready":true},"outputs":{"sender_can_proceed":true,"word_is_available":true,"outgoing_word":91},"next":{"buffer_is_full":false,"stored_word":91}}

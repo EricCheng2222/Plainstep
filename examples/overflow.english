@@ -1,0 +1,14 @@
+This specification describes a two-bit counter.
+Its purpose is to stop at three even if more pulses arrive.
+
+The system observes whether a pulse arrives.
+The system remembers the count as a two-bit unsigned number.
+Initially, the count is zero.
+The system reports the reading as a two-bit unsigned number.
+
+The reading equals the count.
+When a pulse arrives, the count increases by one.
+Otherwise, the count stays the same.
+
+Whenever the count is three, the count must stay the same.
+Show an example where the count is three.

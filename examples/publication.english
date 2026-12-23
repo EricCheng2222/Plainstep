@@ -1,0 +1,29 @@
+This specification describes a publication workflow.
+Its purpose is to let an editor return a draft for revision and to release only approved work.
+
+The system observes whether the author submits a draft.
+The system observes whether the editor is requesting changes.
+The system observes whether the editor is granting approval.
+The system remembers the status, which can be a draft, under review, or published.
+Initially, the status is a draft.
+The system reports whether the article is public or private.
+The system reports whether the author is allowed to edit.
+
+Assume that if the editor is requesting changes, the editor is not granting approval.
+
+The article is public exactly when the status is published.
+The author is allowed to edit exactly when the status is a draft.
+
+When the status is a draft and the author submits a draft, the status becomes under review.
+Otherwise, when the status is under review and the editor is requesting changes, the status becomes a draft.
+Otherwise, when the status is under review and the editor is granting approval, the status becomes published.
+Otherwise, the status stays the same.
+
+Whenever the author is allowed to edit, the article must be private.
+Whenever the status is a draft, the status must not become published.
+Whenever the article is private and the editor is not granting approval, the status must not become published.
+Whenever the status is under review and the editor is granting approval, the status must become published.
+Whenever the editor is requesting changes and the status is under review, the author must be allowed to edit within one step.
+Whenever the status is published, the status must stay the same.
+Show an example where the editor is requesting changes and the status is under review.
+Show an example where the article is public.

@@ -1,0 +1,10 @@
+This specification describes a reading lamp.
+Its purpose is to shine only while the button is pressed.
+
+The system observes whether the button is pressed or released.
+The system reports whether the lamp is on or off.
+
+The lamp is on exactly when the button is pressed.
+
+Whenever the button is pressed, the lamp must be on.
+Show an example where the button is released.

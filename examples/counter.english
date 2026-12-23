@@ -1,0 +1,29 @@
+This specification describes a visitor counter.
+Its purpose is to count visitors in a room with space for ten people.
+
+The system observes whether a visitor is entering.
+The system observes whether a visitor is leaving.
+The system remembers the number of visitors as a four-bit unsigned number.
+Initially, the number of visitors is zero.
+The system reports whether space is available.
+The system reports the displayed count as a four-bit unsigned number.
+
+Assume that if a visitor is entering, a visitor is not leaving.
+
+Space is available exactly when the number of visitors is less than ten.
+The displayed count equals the number of visitors.
+
+When a visitor is entering and space is available, the number of visitors increases by one.
+Otherwise, when a visitor is leaving and the number of visitors is greater than zero, the number of visitors decreases by one.
+Otherwise, the number of visitors stays the same.
+
+At all times, the number of visitors must be at most ten.
+The displayed count must equal the number of visitors.
+Whenever the number of visitors is less than ten, space must be available.
+Whenever the number of visitors is ten, space must not be available.
+Whenever a visitor is entering and space is available, the number of visitors must increase by one.
+Whenever the number of visitors is ten and a visitor is entering, the number of visitors must stay the same.
+Whenever a visitor is leaving and the number of visitors is greater than zero, the number of visitors must decrease by one.
+Whenever a visitor is leaving and the number of visitors is zero, the number of visitors must stay the same.
+Whenever a visitor is not entering and a visitor is not leaving, the number of visitors must stay the same.
+Show an example where a visitor is leaving and the number of visitors is ten.

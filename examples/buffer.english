@@ -1,0 +1,48 @@
+This specification describes a one-word buffer.
+Its purpose is to hold a word until the receiver takes it and to allow a replacement on the same step.
+
+The system observes whether the sender is offering a word.
+The system observes whether the receiver is ready.
+The system observes the incoming word as an eight-bit unsigned number.
+
+The system remembers whether the buffer is full or empty.
+Initially, the buffer is empty.
+The system remembers the stored word as an eight-bit unsigned number.
+Initially, the stored word is zero.
+
+The system reports whether the sender can proceed.
+The system reports whether a word is available.
+The system reports the outgoing word as an eight-bit unsigned number.
+
+The sender can proceed exactly when the buffer is empty or the receiver is ready.
+A word is available exactly when the buffer is full.
+The outgoing word equals the stored word.
+
+A word is received exactly when the sender is offering a word and the sender can proceed.
+A word is delivered exactly when a word is available and the receiver is ready.
+
+When a word is received, the buffer becomes full.
+Otherwise, when a word is delivered, the buffer becomes empty.
+Otherwise, the buffer stays the same.
+
+When a word is received, the stored word becomes the incoming word.
+Otherwise, the stored word stays the same.
+
+Whenever the buffer is empty, the sender must be able to proceed.
+Whenever the receiver is ready, the sender must be able to proceed.
+Whenever the buffer is full and the receiver is not ready, the sender must not be able to proceed.
+Whenever the buffer is empty, a word must not be available.
+Whenever the buffer is full, a word must be available.
+The outgoing word must equal the stored word.
+
+Whenever a word is received, the buffer must become full.
+Whenever a word is received, the stored word must become the incoming word.
+Whenever the buffer is empty and the sender is not offering a word, the buffer must stay the same.
+Whenever the sender is not offering a word, the stored word must stay the same.
+Whenever the buffer is full and the receiver is not ready, the stored word must stay the same.
+Whenever the buffer is full and the receiver is not ready, the buffer must stay the same.
+Whenever a word is delivered and the sender is not offering a word, the buffer must become empty.
+Whenever a word is delivered, the outgoing word must equal the stored word.
+
+Show an example where a word is received and a word is delivered and the incoming word differs from the outgoing word.
+Show an example where the sender is offering a word and the buffer is full and the receiver is not ready.

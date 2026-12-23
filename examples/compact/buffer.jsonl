@@ -1,0 +1,4 @@
+{"inputs":{"offer":true,"data":42,"accept":false},"outputs":{"ready":true,"valid":false,"payload":0}}
+{"inputs":{"offer":true,"data":91,"accept":false},"outputs":{"ready":false,"valid":true,"payload":42}}
+{"inputs":{"offer":true,"data":91,"accept":true},"outputs":{"ready":true,"valid":true,"payload":42}}
+{"inputs":{"offer":false,"data":0,"accept":true},"outputs":{"ready":true,"valid":true,"payload":91},"next":{"full":false,"saved":91}}

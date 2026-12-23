@@ -1,0 +1,39 @@
+spec Buffer.
+intent "Store one word until it is accepted. Allow a new word to replace the outgoing word on the same step".
+
+input offer is boolean.
+input data is unsigned 8.
+input accept is boolean.
+
+state full is boolean initially false.
+state saved is unsigned 8 initially 0.
+
+output ready is boolean.
+output valid is boolean.
+output payload is unsigned 8.
+
+emit ready as not full or accept.
+emit valid as full.
+emit payload as saved.
+
+let take be valid and accept.
+let put be ready and offer.
+
+update full:
+    when put, use true.
+    when take, use false.
+    otherwise, keep.
+update saved:
+    when put, use data.
+    otherwise, keep.
+
+require "No overwrite while stalled" when full and not accept
+    then next full and next saved is saved and not ready.
+require "Accepted words are stored" when offer and ready
+    then next full and next saved is data.
+require "A drain without replacement empties the slot" when take and not offer
+    then not next full.
+require "The old word stays visible during replacement" when full and accept and offer
+    then valid and payload is saved and ready and next full.
+cover "Replace with a different word" when take and put and data is not payload.
+cover "Offer while blocked" when offer and not ready.

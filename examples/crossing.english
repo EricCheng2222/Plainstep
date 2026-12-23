@@ -1,0 +1,22 @@
+This specification describes a pedestrian crossing.
+Its purpose is to give pedestrians one step to walk followed by one step to clear the crossing.
+
+The system observes whether the button is pressed.
+The system remembers the phase, which can be idle, walking, or clearing.
+Initially, the phase is idle.
+The system reports whether the walk light is on or off.
+The system reports whether the wait light is on or off.
+
+The walk light is on exactly when the phase is walking.
+The wait light is on exactly when the walk light is off.
+
+When the phase is idle and the button is pressed, the phase becomes walking.
+Otherwise, when the phase is walking, the phase becomes clearing.
+Otherwise, when the phase is clearing, the phase becomes idle.
+Otherwise, the phase stays the same.
+
+Whenever the button is pressed and the phase is idle, the walk light must be on within one step.
+Whenever the walk light is on, the wait light must be off.
+Whenever the walk light is off, the wait light must be on.
+Whenever the walk light is on, the phase must become clearing.
+Show an example where the button is pressed and the phase is clearing.

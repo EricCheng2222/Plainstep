@@ -1,0 +1,22 @@
+spec Crossing.
+intent "A button sampled in the idle phase starts a crossing. Walk lasts one step and is followed by one clearance step".
+
+type Phase is one of idle, walk, clearance.
+input button is boolean.
+state phase is Phase initially idle.
+output go is boolean.
+output wait_light is boolean.
+
+emit go as phase is walk.
+emit wait_light as not go.
+
+update phase:
+    when phase is idle and button, use walk.
+    when phase is walk, use clearance.
+    when phase is clearance, use idle.
+    otherwise, keep.
+
+require "Exactly one lamp" that go xor wait_light.
+require "Prompt service" when button and phase is idle then go within 1 step.
+require "Clear after walking" when go then next phase is clearance.
+cover "A press during clearance" when phase is clearance and button.

@@ -1,0 +1,15 @@
+spec Overflow.
+intent "A two-bit counter should stop at three even if increments continue".
+
+input increment is boolean.
+state count is unsigned 2 initially 0.
+output reading is unsigned 2.
+emit reading as count.
+
+# Intentional bug. A two-bit addition wraps from three to zero.
+update count:
+    when increment, use count plus 1.
+    otherwise, keep.
+
+require "A full counter stays full" when count is 3 then next count is 3.
+cover "Reach the limit" when count is 3.

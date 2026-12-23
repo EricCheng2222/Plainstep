@@ -1,0 +1,25 @@
+spec Counter.
+intent "Count accepted arrivals up to ten. A departure frees one place. The environment supplies at most one event per step".
+
+constant capacity is unsigned 4 with value 10.
+input arrive is boolean.
+input depart is boolean.
+state count is unsigned 4 initially 0.
+output available is boolean.
+output reading is unsigned 4.
+
+assume "One event at a time" that not (arrive and depart).
+
+emit available as count is less than capacity.
+emit reading as count.
+
+update count:
+    when arrive and available, use count plus 1.
+    when depart and count is greater than 0, use count minus 1.
+    otherwise, keep.
+
+invariant "Within capacity" that count is at most capacity.
+require "Count every admitted arrival" when arrive and available then next count is count plus 1.
+require "Stay at capacity" when arrive and not available then next count is capacity.
+require "No underflow" when depart and count is 0 then next count is 0.
+cover "First departure from a full room" when depart and count is capacity.
