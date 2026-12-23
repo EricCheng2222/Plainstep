@@ -33,7 +33,9 @@ The purpose sentence is for people. A human still has to ask whether the obligat
 | Typed behavioral model | Z3 checks safety by induction. A successful proof covers executions of arbitrary length under the assumptions. A bounded search alone can find a bug or return unknown. |
 | Completeness of local claims | Optional `challenge` checks whether the same local claims allow different outputs or next state, given the fixed inputs, state and local definitions. Delayed responses are outside this check. |
 | Verilog | Yosys and Z3 check equality of the supported two-valued transition logic. `--clocked` adds rising-edge state and synchronous reset. This excludes physical timing and analog effects. |
-| C and Python | The comparison commands execute trusted code on a finite domain. A passing exhaustive run depends on a pure, deterministic step function. It gives no proof of C memory safety, compiler correctness or arbitrary binaries. |
+| Python source | `prove-python` translates the supported Python syntax tree into a separate Z3 model and checks reset, acceptance, outputs and next state against the IR. |
+| C source | `prove-c` uses CBMC to check a trusted C step implementation against an independently generated bit-vector reference. Loop unwinding must be complete. |
+| Executed code | `compare-c` and `compare-python` exhaustively test small domains in the selected runtime. The source proofs do not certify machine code or the runtime itself. |
 
 See [Semantics and evidence](docs/semantics.md) for proof obligations and the trusted components.
 
@@ -63,6 +65,20 @@ plainstep compare-c examples/counter.english build/VisitorCounter.c
 ```
 
 The displayed count is 0, 1, 2 before the updates. The new count is 1, 2, 1. To run the [checked-in C example](examples/c) with just a C compiler, use the same `cc` command with both source paths under `examples/c/` and choose `-o visitors`. See [the C interface](docs/integration.md#c11) for embedding and trace replay.
+
+### Prove the generated source agrees with the IR
+
+Compile the buffer as above. Python source validation uses the installed Z3 dependency. For the C proof, install [CBMC](https://github.com/diffblue/cbmc/releases) 6 and make `cbmc` available on `PATH`. This is a separate tool from the C compiler.
+
+```sh
+plainstep prove-python examples/buffer.english build/OneWordBuffer.py --smt2 build/OneWordBuffer_python.smt2
+plainstep prove-c examples/buffer.english build/OneWordBuffer.c --harness build/OneWordBuffer_proof.c
+plainstep prove examples/buffer.english --strict --challenge \
+  --formal-python build/OneWordBuffer.py --formal-c build/OneWordBuffer.c \
+  --verilog build/OneWordBuffer.v --clocked --report build/Translations.html
+```
+
+Each proof concerns one particular translation. Agreement on reset and every legal transition implies agreement over any finite sequence of legal inputs, provided the functions are deterministic and have no hidden state. See [source validation and its limits](docs/semantics.md#source-equivalence).
 
 ### Review the English and three independent implementations
 
@@ -138,4 +154,4 @@ ruff check plainstep tests
 ruff format --check plainstep tests
 ```
 
-The test suite includes both successful and intentionally broken proofs, input validation, program mutations, C and Python enumeration, Z3 replay and RTL comparisons. C tests use a C11 compiler called `cc`. For two additional simulation tests install Icarus Verilog with `iverilog` and `vvp` on `PATH`. Tool-dependent tests report skips when their tools are unavailable.
+The test suite includes both successful and intentionally broken proofs, input validation, program mutations, C and Python enumeration, Z3 replay and RTL comparisons. C execution tests use a C11 compiler called `cc` and C proof tests use CBMC. For two additional simulation tests install Icarus Verilog with `iverilog` and `vvp` on `PATH`. Tool-dependent tests report skips when their tools are unavailable.

@@ -57,6 +57,37 @@ The verifier separately searches from reset for an example of every “Show an e
 
 Use `prove --challenge` to include this result in a review and require uniqueness for success. This optional check supports single-step claims with output-independent assumptions and state invariants. It excludes delayed responses. An incorrect but completely specified policy can still be unique. Review the intended policy separately.
 
+## Source equivalence
+
+Plainstep uses **translation validation**. It checks individual generated programs against the typed model. For each program, the obligations are
+
+1. Its initial state equals the IR initial state.
+2. For every typed state and input, the program accepts exactly the inputs the IR permits.
+3. For every accepted pair, its outputs and next state match every field of the IR transition.
+
+The check first rules out contradictory assumptions. It includes unreachable typed states. A difference on such a state is a mismatch in the interface contract, even if it never appears on a trace from reset. Starting from equal reset states, each step preserves equality and produces the same observations. This induction argument extends the result to all legal traces if the entire persistent state passes through the interface. It does not cover out-of-domain values, resource exhaustion, scheduling, I/O, concurrency or undocumented side effects.
+
+### Python
+
+`prove-python` reads the actual Python AST without executing the module. The checker recognizes the generated function layout, concrete input maps, field access, type and range checks, local expressions, conditional rejection, and dictionary results. It models Booleans and choice strings separately from integers. Signed bit vectors grow to hold intermediate results, including negative values produced by subtraction, until the Python code explicitly masks or narrows them. A missing truncation can therefore produce a counterexample. Unsupported syntax such as imports, decorators, mutation and arbitrary calls is rejected.
+
+The solver asks whether any typed input and state violate an obligation. Replay the exported query with `z3 build/OneWordBuffer_python.smt2`. An `unsat` answer discharges the mismatch query. A `sat` answer identifies a difference. The Python subset interpreter, CPython's parser, the IR encoding and Z3 remain trusted. The result assumes standard builtins, ordinary dictionaries and the declared primitive types. It does not certify arbitrary Python programs or Python bytecode.
+
+### C
+
+`prove-c` builds a [CBMC](https://www.cprover.org/cbmc/) harness from the IR. The reference arithmetic uses CBMC bit vectors with explicit narrowing after operations. The candidate C source uses an independent representation with native unsigned arithmetic and 32-bit limbs. Symbolic state and inputs are unconstrained except for type domains. The harness compares reset, rejection, outputs and next state with valid destination pointers. Its assertions also run alongside CBMC's bounds, pointer, shift and signed-overflow checks.
+
+Run the saved harness from the output directory with the matching header and implementation. The harness uses CBMC extensions, so use CBMC for this file.
+
+```sh
+cd build
+cbmc OneWordBuffer.c OneWordBuffer_proof.c --c11 --unwind 257 --unwinding-assertions --z3
+```
+
+Plainstep selects the Z3 backend when the executable is available and otherwise uses CBMC's default solver. A loop bound here concerns the internal computation of one step. It is independent of the number of steps the system can take. [Unwinding assertions](https://model-checking.github.io/cbmc-training/faq/loop-unwinding.html) must succeed. A timeout or insufficient unwinding yields `UNKNOWN`. No passing result is reported if the expected assertions are missing.
+
+Supply a trusted, self-contained C file implementing the generated header. The contract assumes normal return, no extra assumptions or verification directives, no hidden mutable state and no outside effects. The check covers the generated library interface on CBMC's selected C machine model. The separate stdin runner, an optimizing C compiler, and the deployed binary remain outside this theorem. Use `compare-c` as a complementary check on compiled behavior.
+
 ## Recheck the evidence
 
 ```sh

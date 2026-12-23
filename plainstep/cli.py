@@ -67,6 +67,20 @@ def arguments():
     )
     proof.add_argument("--cc", default="cc", help="C compiler executable (default cc)")
     proof.add_argument(
+        "--formal-python", type=Path, help="prove the supported Python source equivalent using Z3"
+    )
+    proof.add_argument("--formal-c", type=Path, help="prove C source equivalent using CBMC")
+    for language, tool, flag in (("python", "Z3", "--smt2"), ("c", "CBMC", "--harness")):
+        p = command(
+            f"prove-{language}",
+            f"Prove {language} implementation agreement with the IR using {tool}",
+        )
+        p.add_argument("adapter", type=Path, help="implementation source file")
+        p.add_argument(flag, dest="export", type=Path, help=f"save the {tool} verification input")
+        p.add_argument(
+            "--timeout", type=positive, default=30000, help="milliseconds per tool query"
+        )
+    proof.add_argument(
         "--clocked",
         action="store_true",
         help="include reset and clocked state in the Verilog check",
@@ -110,16 +124,22 @@ def _trace(path, frames):
 def _prove(args, m, source):
     from .compare import compare_c, compare_python, compare_verilog
     from .proof import prove
+    from .prove_c import prove_c
+    from .prove_python import prove_python
     from .review import write_review
 
     if args.clocked and not args.verilog:
         raise SpecError("--clocked needs --verilog")
-    sources = [p for p in (args.spec, args.python, args.c, args.verilog) if p]
+    sources = {
+        p
+        for p in (args.spec, args.python, args.c, args.verilog, args.formal_python, args.formal_c)
+        if p
+    }
     destinations = [p for p in (args.smt2, args.report) if p]
     if args.traces:
         destinations.append(args.traces / "failure.jsonl")
         destinations.extend(args.traces / f"goal-{i:02}.jsonl" for i in range(1, len(m.goals) + 1))
-    paths = sources + destinations
+    paths = list(sources) + destinations
     if len({p.resolve() for p in paths}) != len(paths):
         raise SpecError("choose separate paths for inputs and outputs")
     for p in destinations:
@@ -145,7 +165,13 @@ def _prove(args, m, source):
         else:
             print(f"UNWITNESSED {kind} {goal.label!r} in {result.depth} steps")
     comparisons = []
-    for language, path in (("Python", args.python), ("C", args.c), ("Verilog", args.verilog)):
+    for language, path in (
+        ("Python", args.python),
+        ("C", args.c),
+        ("Verilog", args.verilog),
+        ("Python source", args.formal_python),
+        ("C source", args.formal_c),
+    ):
         if not path:
             continue
         digest = sha256(path.read_bytes()).hexdigest()
@@ -153,6 +179,10 @@ def _prove(args, m, source):
             check = compare_python(m, path, args.limit)
         elif language == "C":
             check = compare_c(m, path, args.limit, args.cc)
+        elif language == "Python source":
+            check = prove_python(m, path, args.timeout)
+        elif language == "C source":
+            check = prove_c(m, path, args.timeout)
         else:
             check = compare_verilog(m, path, args.timeout, args.clocked)
         if digest != sha256(path.read_bytes()).hexdigest():
@@ -219,6 +249,19 @@ def main(argv=None):
                 return _run(model, stream)
         elif args.command == "prove":
             return _prove(args, model, source)
+        elif args.command in ("prove-python", "prove-c"):
+            from .prove_c import prove_c
+            from .prove_python import prove_python
+
+            checker = prove_c if args.command == "prove-c" else prove_python
+            if args.export:
+                paths = (args.spec, args.adapter, args.adapter.with_name(model.name + ".h"))
+                if args.export.resolve() in {p.resolve() for p in paths}:
+                    raise SpecError("choose separate paths for source and proof artifacts")
+                args.export.parent.mkdir(parents=True, exist_ok=True)
+            result = checker(model, args.adapter, args.timeout, args.export)
+            print(result.status.upper(), result.detail)
+            return int(result.status != "proved")
         elif args.command == "challenge":
             from .challenge import challenge
 
