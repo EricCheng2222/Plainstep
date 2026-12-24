@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>FairArbiter · Plainstep review</title>
+<style>
+:root{--ink:#142d32;--muted:#51696a;--border:#d8e0da;--teal:#046455;--paper:#f7f8f4;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main,header>div{width:min(1040px,92%);margin:auto}
+header{background:var(--ink);color:white;padding:30px 0 42px}header p{max-width:70ch;font-size:1.18rem;color:#daebe6;margin:0}
+header .tag{color:#ace3cf} .tag{font:600 .75rem/1.5 var(--mono);color:var(--teal);text-transform:uppercase;letter-spacing:.075em}
+h1,h2,h3{line-height:1.18;letter-spacing:-.025em;overflow-wrap:anywhere}h1{font-size:clamp(2.3rem,6vw,4rem);margin:.4em 0 .23em}h2{margin:0 0 16px;font-size:1.6rem}h3{font-size:1.2rem;margin:12px 0}
+section{margin:34px 0}article,.card{border:1px solid var(--border);border-radius:12px;background:white;padding:20px;margin:14px 0;overflow-wrap:anywhere}
+p{margin:10px 0}.result{border-left:5px solid #976913}.proved{border-left-color:#098467}.refuted,.inconsistent{border-left-color:#ba4426}.result h2{font-size:1.28rem}
+.row,.stats{display:flex;gap:10px 22px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.stats{justify-content:flex-start;color:var(--muted);font-size:.92rem}.stats b{color:var(--ink);font-size:1.1rem}
+.muted,label,small{color:var(--muted)}label{cursor:pointer;font-size:.94rem}input{accent-color:var(--teal);vertical-align:middle;width:18px;height:18px}
+.warn{background:#fff2d6;color:#77420d;padding:12px;border-radius:6px}summary{cursor:pointer;color:var(--teal);font-weight:600;padding:6px 0}
+.scroll{overflow:auto;border:1px solid var(--border);border-radius:8px;margin-top:10px;background:white}
+table{border-collapse:collapse;width:100%;text-align:left;font: .86rem/1.55 var(--mono)}
+td,th{padding:10px 12px;vertical-align:top;white-space:nowrap}th{background:#ecf2ed;font-family:inherit}tbody tr+tr{border-top:1px solid var(--border)}td.notes{white-space:normal;min-width:180px;font-family:inherit}
+pre{padding:14px;border-radius:6px;background:#eef3ee;white-space:pre-wrap;overflow-wrap:anywhere;font: .91rem/1.6 var(--mono)}
+textarea{width:100%;font:inherit;resize:vertical;min-height:104px;margin:12px 0;padding:12px;border-radius:8px;border:1px solid #879d98}
+button{border:none;border-radius:7px;padding:11px 18px;color:white;background:var(--teal);font:inherit;font-weight:600;cursor:pointer}
+footer{padding:15px 0 38px;color:var(--muted);font:.76rem/1.6 var(--mono);overflow-wrap:anywhere}
+@media(max-width:560px){article,.card{padding:14px}main,header>div{width:93%}.row{gap:6px}}
+@media print{article,section.card{break-inside:avoid}button{display:none}header,header p{background:white;color:black}table{font-size:8pt}td,th{white-space:normal}.scroll{overflow:visible}}
+</style>
+</head>
+<body>
+<header><div><span class="tag">Plainstep / Intent review</span><h1>Fair Arbiter</h1><p>Its purpose is to share a bus without starving either client.</p></div></header>
+<main>
+<section class="card result proved">
+<h2>PROVED 5 checks by induction</h2>
+<div class="stats"><span><b>0 assumptions</b></span><span><b>5 safety checks</b></span><span><b>6 / 6</b> scenarios and triggers witnessed</span></div>
+<p class="muted">The result covers the checked obligations under the stated assumptions. Human review determines whether the specification captures the intended behavior.</p>
+
+</section>
+
+<section>
+<h2>What behavior do we want?</h2>
+<details open><summary>Read the original specification</summary><pre>This specification describes a fair arbiter.
+Its purpose is to share a bus without starving either client.
+
+The system observes whether the reader is waiting.
+The system observes whether the writer is waiting.
+The system chooses the grant, which can be idle, reading, or writing.
+
+The grant is reading only when the reader is waiting.
+The grant is writing only when the writer is waiting.
+Whenever the reader is waiting or the writer is waiting, the grant must not be idle.
+
+The reader is satisfied exactly when the reader is not waiting or the grant is reading.
+The writer is satisfied exactly when the writer is not waiting or the grant is writing.
+Whenever the reader is waiting, the reader must be satisfied within one step.
+Whenever the writer is waiting, the writer must be satisfied within one step.
+
+Prefer that the grant is reading.
+Show an example where the reader is waiting and the writer is waiting and the grant is writing.
+</pre></details>
+
+</section>
+<section><h2>Which decisions did the compiler make?</h2><p>Check the priorities and remaining ties. A preference selects among actions that preserve every hard requirement. An example asks for a witness.</p><pre>SYNTHESIZED FairArbiter with 1 decision and 4 distinguishable input cases.
+Explored 3 states, excluded 0 losing states, reached 3 under the selected policy.
+PROVED reset, hard requirements, policy agreement and per-step priorities for every legal input in every reachable controller state.
+Multiple winning actions in 1 of 12 cases.
+Preferences in priority order
+  Prefer that the grant is reading.
+The priorities leave no ties in reachable cases.</pre><details><summary>Read the synthesized English rules</summary><pre>This specification describes a fair arbiter.
+Its purpose is to share a bus without starving either client.
+The system observes whether the reader is waiting.
+The system observes whether the writer is waiting.
+The system reports the grant, which can be idle, reading, or writing.
+The grant is reading only when the reader is waiting.
+The grant is writing only when the writer is waiting.
+Whenever the reader is waiting or the writer is waiting, the grant must not be idle.
+The reader is satisfied exactly when the reader is not waiting or the grant is reading.
+The writer is satisfied exactly when the writer is not waiting or the grant is writing.
+Whenever the reader is waiting, the reader must be satisfied within one step.
+Whenever the writer is waiting, the writer must be satisfied within one step.
+Show an example where the reader is waiting and the writer is waiting and the grant is writing.
+The system remembers the wait for the writer as a 1-bit unsigned number.
+Initially, the wait for the writer is 0.
+When the writer is satisfied, the wait for the writer becomes zero.
+Otherwise, when the writer is waiting, the wait for the writer becomes one.
+Otherwise, the wait for the writer stays the same.
+Report the grant as follows.
+When the reader is not waiting and the writer is not waiting, report idle.
+Otherwise, when the reader is not waiting, report writing.
+Otherwise, when the wait for the writer is 1 and the writer is waiting, report writing.
+Otherwise, report reading.
+</pre><small>Expansion SHA-256 · 4495b49fad7e425621bc453fe373e426feaee82fec1d97a90377b4d235a9a36d</small></details></section>
+<section><h2>Do the claims determine a unique result?</h2><pre>UNIQUE — The written preferences resolve all remaining choices. The hard requirements alone allow another decision.
+Step 0. Inputs {&#x27;reader_is_waiting&#x27;: True, &#x27;writer_is_waiting&#x27;: True}
+Selected grant=reading. Alternative grant=writing.
+Both actions allow a controller to satisfy every future deadline and safety requirement for every legal input sequence.</pre></section>
+<section><h2>Implementation checks</h2><article class="result proved"><span class="tag">Python source · FairArbiter.py</span><h3>PROVED</h3><p>Z3 verified Python reset, acceptance, outputs and next state for every typed state/input pair</p><small>File SHA-256 · bba10ec53879985ab46e38fc0c72a61bcc2f12a649ce72d474ce799cd80a125d</small></article><article class="result proved"><span class="tag">C source · FairArbiter.c</span><h3>PROVED</h3><p>CBMC verified reset, acceptance, outputs and next state (4 IR obligations)</p><small>File SHA-256 · f734eb09a5d9ba7603638ed161063cf6f95ded5a4c0033709527cbd7754bd98c</small></article><article class="result proved"><span class="tag">Verilog step · FairArbiter.v</span><h3>PROVED</h3><p>step ports agree for all legal states and inputs. X/Z mask proof: known results on normal steps</p><small>File SHA-256 · fd65afcdc905891213d9a3cb3ebab71af1b47f2a9b51abfb5a6cec738bbefc28</small></article><article class="result proved"><span class="tag">Verilog wrapper · FairArbiter.v</span><h3>PROVED</h3><p>synchronous reset, outputs and next state agree for all legal states and inputs. X/Z mask proof: known results on normal steps, reset establishes known state despite unknown state and data inputs. Direct RTL 1-induction proved 5 safety checks</p><small>File SHA-256 · fd65afcdc905891213d9a3cb3ebab71af1b47f2a9b51abfb5a6cec738bbefc28</small></article></section>
+<section>
+<h2>What changes in a step?</h2>
+<details ><summary>How the compiler interpreted the rules</summary>
+<p>Read inputs and current state together. Observe outputs before the update. The first matching branch wins for each state variable. All updates take effect together. Unsigned arithmetic wraps at the declared width.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Role</th><th>Phrase</th><th>Identifier</th><th>Type</th><th>Initial / value</th></tr></thead><tbody><tr><td>Input</td><td>the reader is waiting</td><td>reader_is_waiting</td><td>boolean</td><td>—</td></tr><tr><td>Input</td><td>the writer is waiting</td><td>writer_is_waiting</td><td>boolean</td><td>—</td></tr><tr><td>State</td><td>the wait for the writer</td><td>wait_for_the_writer</td><td>unsigned 1</td><td>0</td></tr><tr><td>Output</td><td>the grant</td><td>grant</td><td>GrantChoice (idle, reading, writing)</td><td>—</td></tr></tbody></table></div>
+<pre>At reset, set “the wait for the writer” to 0.
+
+Read the inputs and current state together.
+Report “the grant” as (if (not “the reader is waiting” and not “the writer is waiting”) then “idle” else (if not “the reader is waiting” then “writing” else (if ((“the wait for the writer” equals 1) and “the writer is waiting”) then “writing” else “reading”))).
+Define “the reader is satisfied” as true exactly when (not “the reader is waiting” or (“the grant” equals “reading”)).
+Define “the writer is satisfied” as true exactly when (not “the writer is waiting” or (“the grant” equals “writing”)).
+
+Choose all new values before changing any state.
+For “the wait for the writer”, use the first matching rule.
+  If “the writer is satisfied”, use 0.
+  If “the writer is waiting”, use 1.
+  Otherwise, keep the current value.</pre></details>
+</section>
+<section>
+<h2>Review the claims</h2>
+<p>Check each condition against your intent. Look for missing cases and assumptions that exclude real inputs. Step 0 starts from reset. A trigger trace ends when the trigger fires. A response may still be pending.</p>
+<article><div class="row"><span class="tag">Author · Require · line 8</span><label><input type="checkbox" data-id="1" data-origin="Author"> Reviewed</label></div><h3>The grant is reading only when the reader is waiting.</h3><pre>If (“the grant” equals “reading”) holds, check “the reader is waiting” on this transition.</pre><details><summary>Trigger reached at step 0</summary><div class="scroll" tabindex="0"><table><thead><tr><th>Step</th><th>State</th><th>Inputs</th><th>Outputs</th><th>Next state</th><th>Events</th></tr></thead><tbody><tr><th scope="row">0</th><td><div>wait_for_the_writer = <b>0</b></div></td><td><div>reader_is_waiting = <b>true</b></div><div>writer_is_waiting = <b>true</b></div></td><td><div>grant = <b>reading</b></div></td><td><div>wait_for_the_writer = <b>1</b></div></td><td class="notes">Due in 1 • Whenever the writer is waiting, the writer must be satisfied within one step.<br>Hit • The grant is reading only when the reader is waiting.<br>Hit • Whenever the reader is waiting or the writer is waiting, the grant must not be idle.<br>Hit • Whenever the reader is waiting, the reader must be satisfied within one step.<br>Hit • Whenever the writer is waiting, the writer must be satisfied within one step.</td></tr></tbody></table></div></details></article><article><div class="row"><span class="tag">Author · Require · line 9</span><label><input type="checkbox" data-id="2" data-origin="Author"> Reviewed</label></div><h3>The grant is writing only when the writer is waiting.</h3><pre>If (“the grant” equals “writing”) holds, check “the writer is waiting” on this transition.</pre><details><summary>Trigger reached at step 0</summary><div class="scroll" tabindex="0"><table><thead><tr><th>Step</th><th>State</th><th>Inputs</th><th>Outputs</th><th>Next state</th><th>Events</th></tr></thead><tbody><tr><th scope="row">0</th><td><div>wait_for_the_writer = <b>0</b></div></td><td><div>reader_is_waiting = <b>false</b></div><div>writer_is_waiting = <b>true</b></div></td><td><div>grant = <b>writing</b></div></td><td><div>wait_for_the_writer = <b>0</b></div></td><td class="notes">Hit • The grant is writing only when the writer is waiting.<br>Hit • Whenever the reader is waiting or the writer is waiting, the grant must not be idle.<br>Hit • Whenever the writer is waiting, the writer must be satisfied within one step.</td></tr></tbody></table></div></details></article><article><div class="row"><span class="tag">Author · Require · line 10</span><label><input type="checkbox" data-id="3" data-origin="Author"> Reviewed</label></div><h3>Whenever the reader is waiting or the writer is waiting, the grant must not be idle.</h3><pre>If (“the reader is waiting” or “the writer is waiting”) holds, check (“the grant” differs from “idle”) on this transition.</pre><details><summary>Trigger reached at step 0</summary><div class="scroll" tabindex="0"><table><thead><tr><th>Step</th><th>State</th><th>Inputs</th><th>Outputs</th><th>Next state</th><th>Events</th></tr></thead><tbody><tr><th scope="row">0</th><td><div>wait_for_the_writer = <b>0</b></div></td><td><div>reader_is_waiting = <b>false</b></div><div>writer_is_waiting = <b>true</b></div></td><td><div>grant = <b>writing</b></div></td><td><div>wait_for_the_writer = <b>0</b></div></td><td class="notes">Hit • The grant is writing only when the writer is waiting.<br>Hit • Whenever the reader is waiting or the writer is waiting, the grant must not be idle.<br>Hit • Whenever the writer is waiting, the writer must be satisfied within one step.</td></tr></tbody></table></div></details></article><article><div class="row"><span class="tag">Author · Require · line 14</span><label><input type="checkbox" data-id="4" data-origin="Author"> Reviewed</label></div><h3>Whenever the reader is waiting, the reader must be satisfied within one step.</h3><pre>If “the reader is waiting” holds at step t, check “the reader is satisfied” at least once from t through t + 1, inclusive.</pre><details><summary>Trigger reached at step 0</summary><div class="scroll" tabindex="0"><table><thead><tr><th>Step</th><th>State</th><th>Inputs</th><th>Outputs</th><th>Next state</th><th>Events</th></tr></thead><tbody><tr><th scope="row">0</th><td><div>wait_for_the_writer = <b>0</b></div></td><td><div>reader_is_waiting = <b>true</b></div><div>writer_is_waiting = <b>true</b></div></td><td><div>grant = <b>reading</b></div></td><td><div>wait_for_the_writer = <b>1</b></div></td><td class="notes">Due in 1 • Whenever the writer is waiting, the writer must be satisfied within one step.<br>Hit • The grant is reading only when the reader is waiting.<br>Hit • Whenever the reader is waiting or the writer is waiting, the grant must not be idle.<br>Hit • Whenever the reader is waiting, the reader must be satisfied within one step.<br>Hit • Whenever the writer is waiting, the writer must be satisfied within one step.</td></tr></tbody></table></div></details></article><article><div class="row"><span class="tag">Author · Require · line 15</span><label><input type="checkbox" data-id="5" data-origin="Author"> Reviewed</label></div><h3>Whenever the writer is waiting, the writer must be satisfied within one step.</h3><pre>If “the writer is waiting” holds at step t, check “the writer is satisfied” at least once from t through t + 1, inclusive.</pre><details><summary>Trigger reached at step 0</summary><div class="scroll" tabindex="0"><table><thead><tr><th>Step</th><th>State</th><th>Inputs</th><th>Outputs</th><th>Next state</th><th>Events</th></tr></thead><tbody><tr><th scope="row">0</th><td><div>wait_for_the_writer = <b>0</b></div></td><td><div>reader_is_waiting = <b>false</b></div><div>writer_is_waiting = <b>true</b></div></td><td><div>grant = <b>writing</b></div></td><td><div>wait_for_the_writer = <b>0</b></div></td><td class="notes">Hit • The grant is writing only when the writer is waiting.<br>Hit • Whenever the reader is waiting or the writer is waiting, the grant must not be idle.<br>Hit • Whenever the writer is waiting, the writer must be satisfied within one step.</td></tr></tbody></table></div></details></article><article><div class="row"><span class="tag">Author · Scenario · line 18</span><label><input type="checkbox" data-id="6" data-origin="Author"> Reviewed</label></div><h3>Show an example where the reader is waiting and the writer is waiting and the grant is writing.</h3><pre>Seek a trace from reset reaching ((“the reader is waiting” and “the writer is waiting”) and (“the grant” equals “writing”)).</pre><details><summary>Scenario reached at step 1</summary><div class="scroll" tabindex="0"><table><thead><tr><th>Step</th><th>State</th><th>Inputs</th><th>Outputs</th><th>Next state</th><th>Events</th></tr></thead><tbody><tr><th scope="row">0</th><td><div>wait_for_the_writer = <b>0</b></div></td><td><div>reader_is_waiting = <b>true</b></div><div>writer_is_waiting = <b>true</b></div></td><td><div>grant = <b>reading</b></div></td><td><div>wait_for_the_writer = <b>1</b></div></td><td class="notes">Due in 1 • Whenever the writer is waiting, the writer must be satisfied within one step.<br>Hit • The grant is reading only when the reader is waiting.<br>Hit • Whenever the reader is waiting or the writer is waiting, the grant must not be idle.<br>Hit • Whenever the reader is waiting, the reader must be satisfied within one step.<br>Hit • Whenever the writer is waiting, the writer must be satisfied within one step.</td></tr><tr><th scope="row">1</th><td><div>wait_for_the_writer = <b>1</b></div></td><td><div>reader_is_waiting = <b>true</b></div><div>writer_is_waiting = <b>true</b></div></td><td><div>grant = <b>writing</b></div></td><td><div>wait_for_the_writer = <b>0</b></div></td><td class="notes">Due in 1 • Whenever the reader is waiting, the reader must be satisfied within one step.<br>Hit • The grant is writing only when the writer is waiting.<br>Hit • Whenever the reader is waiting or the writer is waiting, the grant must not be idle.<br>Hit • Whenever the reader is waiting, the reader must be satisfied within one step.<br>Hit • Whenever the writer is waiting, the writer must be satisfied within one step.<br>Hit • Show an example where the reader is waiting and the writer is waiting and the grant is writing.</td></tr></tbody></table></div></details></article>
+</section>
+<section class="card" id="review" data-evidence="[{&quot;language&quot;: &quot;Python source&quot;, &quot;file&quot;: &quot;FairArbiter.py&quot;, &quot;sha256&quot;: &quot;bba10ec53879985ab46e38fc0c72a61bcc2f12a649ce72d474ce799cd80a125d&quot;, &quot;status&quot;: &quot;proved&quot;}, {&quot;language&quot;: &quot;C source&quot;, &quot;file&quot;: &quot;FairArbiter.c&quot;, &quot;sha256&quot;: &quot;f734eb09a5d9ba7603638ed161063cf6f95ded5a4c0033709527cbd7754bd98c&quot;, &quot;status&quot;: &quot;proved&quot;}, {&quot;language&quot;: &quot;Verilog step&quot;, &quot;file&quot;: &quot;FairArbiter.v&quot;, &quot;sha256&quot;: &quot;fd65afcdc905891213d9a3cb3ebab71af1b47f2a9b51abfb5a6cec738bbefc28&quot;, &quot;status&quot;: &quot;proved&quot;}, {&quot;language&quot;: &quot;Verilog wrapper&quot;, &quot;file&quot;: &quot;FairArbiter.v&quot;, &quot;sha256&quot;: &quot;fd65afcdc905891213d9a3cb3ebab71af1b47f2a9b51abfb5a6cec738bbefc28&quot;, &quot;status&quot;: &quot;proved&quot;}]" data-labels="[&quot;The grant is reading only when the reader is waiting.&quot;, &quot;The grant is writing only when the writer is waiting.&quot;, &quot;Whenever the reader is waiting or the writer is waiting, the grant must not be idle.&quot;, &quot;Whenever the reader is waiting, the reader must be satisfied within one step.&quot;, &quot;Whenever the writer is waiting, the writer must be satisfied within one step.&quot;, &quot;Show an example where the reader is waiting and the writer is waiting and the grant is writing.&quot;]">
+<h2>Reviewer notes</h2>
+<label for="notes">Which cases still need a decision or a new requirement?</label>
+<textarea id="notes"></textarea>
+<div class="row"><span id="count" aria-live="polite"></span><button id="save">Download review notes</button></div>
+<p><small>Checks and notes stay on this page until you download them. Closing or refreshing may discard them.</small></p>
+</section>
+<footer>Plainstep 0.1 · SHA-256 of normalized source<br>12c94cc2be8acf9bedeb32b77591e08d343cf2aabed3e3832a05555a456187f9</footer>
+</main>
+<script>
+const boxes = Array.from(document.querySelectorAll('input[data-id]'));
+const labels = JSON.parse(document.getElementById('review').dataset.labels);
+function updateCount(){
+  document.getElementById('count').textContent = boxes.filter(b=>b.checked).length + ' of ' + boxes.length + ' reviewed';
+}
+boxes.forEach(b=>b.addEventListener('change',updateCount));
+updateCount();
+document.getElementById('save').addEventListener('click',()=>{
+  const record = {spec:'FairArbiter', sha256:'12c94cc2be8acf9bedeb32b77591e08d343cf2aabed3e3832a05555a456187f9', result:'proved', uniqueness:'unique',
+    implementations:JSON.parse(document.getElementById('review').dataset.evidence),
+    claims:boxes.map((box,i)=>({label:labels[i],origin:box.dataset.origin,reviewed:box.checked})),
+    notes:document.getElementById('notes').value};
+  if ('4495b49fad7e425621bc453fe373e426feaee82fec1d97a90377b4d235a9a36d') record.expansion_sha256='4495b49fad7e425621bc453fe373e426feaee82fec1d97a90377b4d235a9a36d';
+  const url=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url; link.download='FairArbiter-review.json'; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+</script>
+</body>
+</html>

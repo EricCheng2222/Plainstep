@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#052e2c">
+  <title>Introduction to Plainstep</title>
+  <meta name="description" content="See how a controlled English specification becomes a working bus arbiter in Python, C11 and Verilog. Try the schedule, inspect the rules and read the proof.">
+  <meta property="og:title" content="Plainstep">
+  <meta property="og:description" content="Write hardware and software requirements in controlled English. Try a working bus arbiter and inspect its proof.">
+  <meta property="og:image" content="https://ericcheng2222.github.io/Plainstep/slides/cover.webp">
+  <link rel="stylesheet" href="slides/deck.css">
+  <script src="slides/deck.js" defer></script>
+</head>
+<body>
+  <main id="deck" aria-label="Introduction to Plainstep">
+    <section class="slide cover" id="intro" aria-labelledby="t1">
+      <div>
+        <h1 id="t1">Plainstep</h1>
+        <p>Turn controlled English into Python, C and Verilog</p>
+        <a class="repo" href="https://github.com/EricCheng2222/Plainstep">github.com/EricCheng2222/Plainstep</a>
+      </div>
+      <img src="slides/cover.webp" alt="Lines on a sheet of paper become copper traces leading into a chip.">
+      <aside hidden>
+        <p>Ask the audience to think about the last time a requirement left a developer guessing. What would change if the team could read the rules the compiler actually used?</p>
+        <p>Plainstep handles a defined subset of English for finite systems. We’ll follow one small controller through the entire process.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep">Project overview</a>
+      </aside>
+    </section>
+
+    <section class="slide dark question" id="purpose" aria-labelledby="t2">
+      <h2 id="t2">Who gets the bus next?</h2>
+      <p class="lead">A reader and a writer share a bus. Only one can use it in a cycle.</p>
+      <blockquote>“Favor the reader, but don’t make the writer wait <em>too long.</em>”</blockquote>
+      <p class="answer">The team agrees on a limit of <strong>one cycle</strong>. Plainstep lets the team write that guarantee once and check both the software and hardware against it.</p>
+      <aside hidden>
+        <p>Suppose both clients request the bus every cycle. Giving the reader permanent priority would leave the writer waiting forever.</p>
+        <p>“Too long” requires a design decision. We choose one cycle for this example. A human still has to decide whether that meets the real need.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/synthesis/arbiter.english">Bus arbiter specification</a>
+      </aside>
+    </section>
+
+    <section class="slide" id="spec" aria-labelledby="t3">
+      <h2 id="t3">The deadline outranks the preference</h2>
+      <p class="lead">Plainstep recognizes precise sentence patterns. Here are four lines from the specification.</p>
+      <dl class="rows rules">
+        <dt>Decision</dt><dd>The system <strong>chooses</strong> the grant, which can be idle, reading, or writing.</dd>
+        <dt>Definition</dt><dd>The writer is satisfied <strong>exactly when</strong> the writer is not waiting or the grant is writing.</dd>
+        <dt>Deadline</dt><dd>Whenever the writer is waiting, the writer <strong>must</strong> be satisfied <strong>within one step.</strong></dd>
+        <dt>Preference</dt><dd><strong>Prefer</strong> that the grant is reading.</dd>
+      </dl>
+      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/synthesis/arbiter.english">Read the full English specification</a></footer>
+      <aside hidden>
+        <p>Each step represents one cycle. A request can succeed now or on the next cycle. Withdrawing the request also satisfies the obligation.</p>
+        <p>The full specification gives the reader the same deadline. It forbids serving a client that has no request and forbids idling when either client waits. Preference breaks a tie only when both choices remain safe.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/english.md">Controlled English grammar</a>
+      </aside>
+    </section>
+
+    <section class="slide" id="expand" aria-labelledby="t4">
+      <h2 id="t4">The compiler writes rules you can read</h2>
+      <p class="lead">Run <code>plainstep expand</code> to inspect the decision. The first matching rule wins.</p>
+      <div class="split">
+        <div class="memory">
+          <p class="number">1 <span>bit</span></p>
+          <p>The arbiter remembers whether the writer waited last cycle.</p>
+        </div>
+        <blockquote class="expanded">
+          <p>Report the grant as follows.</p>
+          <p>When the reader is not waiting and the writer is not waiting, report idle.</p>
+          <p>Otherwise, when the reader is not waiting, report writing.</p>
+          <p><strong>Otherwise, when the wait for the writer is 1 and the writer is waiting, report writing.</strong></p>
+          <p>Otherwise, report reading.</p>
+        </blockquote>
+      </div>
+      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/expanded/arbiter.english">Open the expanded English</a></footer>
+      <aside hidden>
+        <p>The author specified a deadline without specifying a register. The solver considers future requests and derives this one bit of memory.</p>
+        <p>Trace the highlighted branch when both clients request a second consecutive cycle. The expanded file can also compile on its own. Keep the original file if you want to change the goals and synthesize again.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/expanded/arbiter.english">All state updates and grant rules</a>
+      </aside>
+    </section>
+
+    <section class="slide dark" id="demo" aria-labelledby="t5">
+      <h2 id="t5">How the two clients take turns</h2>
+      <p class="lead">When both keep requesting the bus, the reader goes first. The writer gets the next cycle.</p>
+      <table class="timeline" aria-label="Arbiter cycle history">
+        <thead><tr><th scope="row">Cycle</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Requests</th><td>Both</td><td>Both</td><td>Both</td><td>Both</td><td>Both</td><td>Both</td></tr>
+          <tr><th scope="row">Bus grant</th><td class="read">Read</td><td class="write">Write</td><td class="read">Read</td><td class="write">Write</td><td class="read">Read</td><td class="write">Write</td></tr>
+          <tr><th scope="row">Wait bit after</th><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td></tr>
+        </tbody>
+      </table>
+      <div class="interaction">
+        <p id="demo-instructions">Choose the requests for the next cycle.</p>
+        <div class="requests" role="group" aria-labelledby="demo-instructions">
+          <button data-request="3">Both</button><button data-request="2">Reader only</button>
+          <button data-request="1">Writer only</button><button data-request="0">Neither</button>
+          <button id="reset">Reset</button>
+        </div>
+        <output id="outcome" aria-live="polite"></output>
+      </div>
+      <p class="print-caption">The wait bit changes to 1 when the writer has to wait. The next write clears it.</p>
+      <aside hidden>
+        <p>Start from the six example cycles. Choose Both twice, then choose Both followed by Reader only to show a cancellation. Reset returns the controller to its initial state and clears the history.</p>
+        <p>The demo uses all eight transitions from the generated Python model. It runs entirely in the browser. A trace illustrates one execution. The formal checks cover all legal executions.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/verilog/FairArbiter.v">Generated Verilog</a>
+      </aside>
+    </section>
+
+    <section class="slide" id="choices" aria-labelledby="t11">
+      <h2 id="t11">Could the writer go first?</h2>
+      <p class="lead">Yes. When both clients ask in the first cycle, two schedules meet every deadline.</p>
+      <table class="schedules">
+        <thead><tr><th>Starting choice</th><th>Cycle 1</th><th>Cycle 2</th><th>Cycle 3</th><th>Cycle 4</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Reader first</th><td class="read">Read</td><td class="write">Write</td><td class="read">Read</td><td class="write">Write</td></tr>
+          <tr><th scope="row">Writer first</th><td class="write">Write</td><td class="read">Read</td><td class="write">Write</td><td class="read">Read</td></tr>
+        </tbody>
+      </table>
+      <p class="finding"><code>plainstep challenge</code> finds both choices. The sentence <strong>“Prefer that the grant is reading.”</strong> selects the first schedule.</p>
+      <footer><a href="slides/arbiter-review.html">See the alternative in the proof report</a></footer>
+      <aside hidden>
+        <p>Both rows assume continuous requests. In the first cycle, either grant has a safe continuation under every legal future input sequence. The second row illustrates a controller that chooses to write first.</p>
+        <p>Run plainstep challenge examples/synthesis/arbiter.english --requirements-only to see the gap. Repeat without the flag. The preference makes the selected action unique. Remove that sentence and the compiler must break a tie.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/verification.md#challenge-the-specification">How the challenge works</a>
+      </aside>
+    </section>
+
+    <section class="slide" id="conflict" aria-labelledby="t6">
+      <h2 id="t6">What if both clients need the bus now?</h2>
+      <p class="lead">Remove the one-cycle allowance. The two requirements now conflict when both clients ask.</p>
+      <div class="split conflict">
+        <blockquote>
+          <p>Whenever the reader is waiting, the grant <strong>must be reading.</strong></p>
+          <p>Whenever the writer is waiting, the grant <strong>must be writing.</strong></p>
+        </blockquote>
+        <table class="failures">
+          <thead><tr><th>Grant</th><th>Who has to wait?</th></tr></thead>
+          <tbody>
+            <tr><td>Read</td><td>The writer</td></tr>
+            <tr><td>Write</td><td>The reader</td></tr>
+            <tr><td>Idle</td><td>Both clients</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="finding">Plainstep reports <strong>UNREALIZABLE</strong> before it generates code.</p>
+      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/synthesis/rejected/immediate.english">Inspect the conflicting requirements</a></footer>
+      <aside hidden>
+        <p>Walk through the three grants one at a time. Every grant breaks at least one requirement. This input is legal, so a controller that satisfies both demands cannot exist.</p>
+        <p>The team could change the timing requirement or provide more capacity. A solver timeout would instead produce an inconclusive result.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/synthesis/rejected/immediate.english">Immediate-service example</a>
+      </aside>
+    </section>
+
+    <section class="slide" id="compile" aria-labelledby="t7">
+      <h2 id="t7">One model drives three implementations</h2>
+      <p class="lead">Plainstep compiles the expanded rules into a typed intermediate representation (IR). Each target uses the same state and inputs.</p>
+      <table class="targets">
+        <thead><tr><th>Target</th><th>Generated files</th><th>One cycle</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Python</th><td>FairArbiter.py</td><td>Call <code>step(state, inputs)</code> to get the grant and next state.</td></tr>
+          <tr><th scope="row">C11</th><td>FairArbiter.c<br>FairArbiter.h</td><td>Call <code>ps_FairArbiter_step</code> with typed structures.</td></tr>
+          <tr><th scope="row">Verilog</th><td>FairArbiter.v</td><td>Sample the grant before the rising clock edge updates the register.</td></tr>
+        </tbody>
+      </table>
+      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/verilog/FairArbiter.v">See the generated Verilog</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/integration.md">Explore the software interfaces</a></footer>
+      <aside hidden>
+        <p>The controller reads inputs and old state together. The grant is visible before the state changes. Software passes the next state into the following call. The hardware wrapper keeps it in a register.</p>
+        <p>The compiler also emits JSON for tools that consume the typed model. Explicit rules and synthesized decisions use the same backends.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/integration.md">Interfaces and timing</a>
+      </aside>
+    </section>
+
+    <section class="slide dark" id="proof" aria-labelledby="t8">
+      <h2 id="t8">What the proof establishes</h2>
+      <p class="lead">Ordinary compilation checks the synthesized policy. A verified build also checks the requirements and the generated files.</p>
+      <dl class="rows proofs">
+        <dt>Synthesis</dt><dd>Z3 checks that the selected actions preserve the deadlines and honor the read preference whenever possible.</dd>
+        <dt>Behavior</dt><dd>Induction proves all five arbiter requirements for every legal input sequence from reset.</dd>
+        <dt>Generated code</dt><dd>Z3 checked Python and CBMC checked C against the IR. Yosys and Z3 checked both Verilog modules and proved the five requirements directly on the clocked RTL.</dd>
+      </dl>
+      <footer><a href="slides/arbiter-review.html">Read the arbiter proof report</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/semantics.md">Check the proof assumptions</a></footer>
+      <aside hidden>
+        <p>Run compile --verified to check the generated files before publishing them to the output directory. Plainstep saves the queries for replay. Use prove with an adapter to check an existing file.</p>
+        <p>These results concern the supported software source and the hardware model. Physical timing and compiled machine code are outside this proof. Ask whether the team intended a waiting bound or a stronger fairness guarantee.</p>
+        <a href="slides/arbiter-review.html">Formal results for this example</a>
+      </aside>
+    </section>
+
+    <section class="slide" id="verilog" aria-labelledby="t10">
+      <h2 id="t10">A correct register can hide a wrong grant</h2>
+      <p class="lead">The clocked Verilog check compares reset, every output and every next-state bit with the IR. We tested it by changing only the grant output to always say idle.</p>
+      <table class="fault">
+        <caption>First cycle after reset, both clients waiting</caption>
+        <thead><tr><th>What we checked</th><th>Expected</th><th>Modified Verilog</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Wait bit at reset</th><td>0</td><td>0</td></tr>
+          <tr><th scope="row">Next wait bit</th><td>1</td><td>1</td></tr>
+          <tr><th scope="row">Bus grant</th><td>Read</td><td><strong>Idle</strong></td></tr>
+        </tbody>
+      </table>
+      <p class="finding">Z3 found the output mismatch even though both state checks passed.</p>
+      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/integration.md#verilog-2005">Scope of the Verilog check</a></footer>
+      <aside hidden>
+        <p>In a test copy, replace the assignment to o_grant with a constant zero. Leave the internal expression for the wait register untouched. The clocked comparison returns DIFFERENT with both requests active and the wait bit at zero.</p>
+        <p>Matching reset gives the same starting state. Equal outputs and next state for every legal pair of input and state preserve agreement for any number of normal cycles. All persistent state must be accounted for.</p>
+        <p>Next we’ll look at unknowns during reset and the assumptions at a clock boundary.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/plainstep/compare.py">Verilog equivalence checker</a>
+      </aside>
+    </section>
+
+    <section class="slide dark" id="hardware" aria-labelledby="t12">
+      <h2 id="t12">What happens at a hardware boundary?</h2>
+      <div class="split hardware">
+        <div>
+          <h3>Unknown bits at reset</h3>
+          <p class="example"><code>request ^ request</code></p>
+          <p>For 0 or 1, this expression gives 0. If the request is unknown (X) or floating (Z), the result is unknown.</p>
+          <p><strong>The X/Z check caught this faulty reset.</strong> It treats X and Z as unknown bits.</p>
+        </div>
+        <div>
+          <h3>Clock-domain crossings</h3>
+          <p class="example">Source → Stage 1 → Stage 2</p>
+          <p>When a stable flag crosses into a second clock domain, two receiving registers can synchronize it.</p>
+          <p><strong>Run <code>check-cdc</code> on the integrated RTL.</strong> It flags bypasses and taps on the first stage.</p>
+        </div>
+      </div>
+      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/verification.md#hardware-boundaries">Review the hardware assumptions</a>
+        <span>Timing, metastability and bus protocols need separate review.</span></footer>
+      <aside hidden>
+        <p>We replaced the wait register’s reset constant with the XOR of a request and itself. Binary equivalence passed. The symbolic mask proof failed, and Icarus Verilog reproduced the problem for X and Z separately.</p>
+        <p>The proof assumes a clean clock edge and known reset signal. It leaves the previous registers and data inputs unconstrained during reset. Normal cycles assume known legal inputs. The mask model does not resolve tri-state drivers.</p>
+        <p>The crossing example transfers a single slow-changing level. The checker requires declared port clocks and explicit level names. It cannot establish pulse delivery, multi-bit coherence or physical timing.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/implementations/level_bridge.v">Two-clock example</a>
+      </aside>
+    </section>
+
+    <section class="slide" id="try" aria-labelledby="t9">
+      <h2 id="t9">Try Plainstep on the bus arbiter</h2>
+      <p class="lead">Run these commands on macOS or Linux with Git and <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>.</p>
+      <pre id="commands"><code>git clone https://github.com/EricCheng2222/Plainstep.git
+cd Plainstep
+spec=examples/synthesis/arbiter.english
+
+uv run plainstep expand "$spec"
+uv run --extra rtl plainstep compile "$spec" --verified --challenge \
+  --target verilog -o build</code></pre>
+      <p class="next-step">Open <code>build/FairArbiter.review.html</code> to inspect the Verilog proof and decide whether the rules match your intent.</p>
+      <footer><button id="copy" class="interaction">Copy commands</button>
+        <a href="https://github.com/EricCheng2222/Plainstep#try-it">Setup and verification</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/synthesis.md">More examples</a></footer>
+      <aside hidden>
+        <p>The final command checks the model, the choices and the emitted Verilog. To check a file later, run plainstep compare-verilog "$spec" build/FairArbiter.v --clocked --xz. Omit --target verilog from the build to include Python and C. C verification needs CBMC.</p>
+        <p>For a second experiment, change the preference from reading to writing and run expand again. The first grant under contention changes. Both deadlines still hold.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/synthesis.md">Synthesis walkthrough</a>
+      </aside>
+    </section>
+  </main>
+
+  <nav id="bar" aria-label="Presentation controls">
+    <div class="utilities">
+      <button id="contents" aria-haspopup="dialog" title="Slide index (O)">Slides</button>
+      <button id="keys" aria-haspopup="dialog" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+    </div>
+    <div class="pager">
+      <button id="prev" aria-label="Previous slide" title="Previous slide (Left)" aria-keyshortcuts="ArrowLeft">‹</button>
+      <span id="position" aria-live="polite" aria-atomic="true"></span>
+      <button id="next" aria-label="Next slide" title="Next slide (Right)" aria-keyshortcuts="ArrowRight">›</button>
+    </div>
+    <div class="utilities">
+      <a href="slides/Plainstep.pdf" title="Open the printable slides">PDF</a>
+      <button id="speaker" aria-keyshortcuts="S" title="Open presenter notes in a separate window (S)">Notes</button>
+      <button id="full" aria-keyshortcuts="F" title="Present full screen (F)">Present</button>
+    </div>
+  </nav>
+
+  <dialog id="index" aria-labelledby="index-title">
+    <button class="close" aria-label="Close slide index">×</button>
+    <h2 id="index-title">Slides</h2><ol></ol>
+    <div class="mobile-tools"><a href="slides/Plainstep.pdf">PDF</a> <button id="mobile-notes">Speaker notes</button></div>
+  </dialog>
+  <dialog id="help" aria-labelledby="help-title">
+    <button class="close" aria-label="Close shortcuts">×</button>
+    <h2 id="help-title">Keyboard shortcuts</h2>
+    <dl>
+      <dt>Next slide</dt><dd>Right, Space, Page Down</dd>
+      <dt>Previous slide</dt><dd>Left, Shift + Space, Page Up</dd>
+      <dt>First or last slide</dt><dd>Home, End</dd>
+      <dt>Slide index</dt><dd>O</dd>
+      <dt>Presenter notes</dt><dd>S</dd>
+      <dt>Full screen</dt><dd>F</dd>
+      <dt>Close or exit</dt><dd>Esc</dd>
+    </dl>
+    <p>On a touch screen, swipe left or right to change slides.</p>
+  </dialog>
+  <dialog id="notes" aria-labelledby="notes-title">
+    <button class="close" aria-label="Close notes">×</button>
+    <h2 id="notes-title">Speaker notes</h2><div></div>
+  </dialog>
+  <template id="speaker-view">
+    <main class="console">
+      <header><span>Plainstep</span><time>00:00</time></header>
+      <h1></h1><div class="cues"></div>
+      <p class="upcoming"></p>
+      <div class="pager"><button>Previous</button><span></span><button>Next</button></div>
+    </main>
+  </template>
+</body>
+</html>
