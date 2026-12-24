@@ -22,7 +22,7 @@ require "finish" when ask then done within 2 steps.
 
 @pytest.mark.parametrize("name", ["buffer", "counter", "crossing"])
 def test_examples_have_witnesses_and_proofs(name):
-    model = load(f"examples/compact/{name}.pspec")
+    model = load(f"examples/{name}/src/{name}.pspec")
     result = prove(model, depth=12)
     assert result.status == "proved"
     assert not result.missing(model)
@@ -32,7 +32,7 @@ def test_examples_have_witnesses_and_proofs(name):
 
 
 def test_shortest_overflow_counterexample():
-    model = load("examples/compact/overflow.pspec")
+    model = load("examples/overflow/src/overflow.pspec")
     short = prove(model, depth=3)
     assert short.status == "unknown" and not short.counterexample
     result = prove(model, depth=4)
@@ -145,7 +145,7 @@ def test_enum_encoding_excludes_spare_bits():
 )
 def test_exported_solver_queries(tmp_path, name, expected):
     output = tmp_path / "proof.smt2"
-    prove(load(f"examples/compact/{name}.pspec"), smt2=output)
+    prove(load(f"examples/{name}/src/{name}.pspec"), smt2=output)
     proc = subprocess.run(["z3", str(output)], check=True, capture_output=True, text=True)
     assert proc.stdout.splitlines() == expected
 
@@ -165,7 +165,9 @@ def test_review_escapes_untrusted_spec(tmp_path):
 
 
 def test_failure_evidence_replays(tmp_path):
-    path = "examples/compact/overflow.pspec"
+    path = "examples/overflow/src/overflow.pspec"
     assert main(["prove", path, "--traces", str(tmp_path)]) == 1
     assert main(["run", path, str(tmp_path / "failure.jsonl")]) == 1
-    assert main(["run", "examples/compact/buffer.pspec", "examples/compact/buffer.jsonl"]) == 0
+    assert (
+        main(["run", "examples/buffer/src/buffer.pspec", "examples/buffer/src/compact.jsonl"]) == 0
+    )

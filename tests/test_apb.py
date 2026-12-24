@@ -7,16 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from examples.apb.check_link import check_link
-from examples.apb.transactions import write_vectors
+from examples.apb.src.check_link import check_link
+from examples.apb.src.transactions import write_vectors
 from plainstep import SpecError, compile_text, load
 from plainstep.cli import main
 from plainstep.codegen import emit
 from plainstep.runtime import replay
 
-MASTER = Path("examples/APB_master.english")
-SLAVE = Path("examples/APB_slave.english")
-SYSTEM = Path("examples/APB_system.english")
+MASTER = Path("examples/apb/src/APB_master.english")
+SLAVE = Path("examples/apb/src/APB_slave.english")
+SYSTEM = Path("examples/apb/src/APB_system.english")
 
 
 @pytest.mark.parametrize("spec", [MASTER, SLAVE, SYSTEM])
@@ -25,7 +25,9 @@ def test_proof_and_published_examples(spec, tmp_path):
     assert main(["prove", str(spec), "--strict", "--challenge"]) == 0
     for target in ("verilog", "systemc"):
         (generated,) = emit(model, tmp_path, target=target)
-        assert generated.read_bytes() == (spec.parent / target / generated.name).read_bytes()
+        assert (
+            generated.read_bytes() == (spec.parent.parent / "output" / generated.name).read_bytes()
+        )
     assert write_vectors(tmp_path) == 29
     published = spec.with_suffix(".jsonl")
     assert (tmp_path / published.name).read_bytes() == published.read_bytes()
@@ -102,7 +104,7 @@ def test_real_connected_pair(tmp_path, simulator):
         [
             sys.executable,
             "-m",
-            "examples.apb.run",
+            "examples.apb.src.run",
             "-o",
             str(tmp_path),
             "--run",
@@ -125,13 +127,13 @@ def test_published_slave_testbenches_are_generated():
     files, report = generate(load(SLAVE), traces=[SLAVE.with_suffix(".jsonl")])
     assert report["cycles"] == 29
     for name in ("ApbSlave.mem", "ApbSlave_tb.sv", "ApbSlave_tb.cpp", "ApbSlave_monitor.sv"):
-        assert (Path("examples/dv") / name).read_bytes() == files[name]
+        assert (Path("examples/apb/output/dv") / name).read_bytes() == files[name]
 
 
 def test_seeded_apb_traffic_and_reference_model(tmp_path):
     import json
 
-    from examples.apb.transactions import plan
+    from examples.apb.src.transactions import plan
 
     commands, gaps = plan(1000, 42)
     assert (commands, gaps) == plan(1000, 42)
@@ -172,7 +174,7 @@ def test_connected_bench_checks_traffic_counts(tmp_path, simulator):
         [
             sys.executable,
             "-m",
-            "examples.apb.run",
+            "examples.apb.src.run",
             "-o",
             str(tmp_path),
             "--run",

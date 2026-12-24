@@ -62,7 +62,7 @@ The [certificate checker](../plainstep/certificate.py) uses a second, symbolic e
 
 `plainstep synthesize FILE --smt2 policy.smt2` saves the symbolic queries, each with an expected result. Structural checks such as matching source declarations run in the compiler. The separate `prove --smt2` output covers induction on the closed model. A specific inductive relation supplied by synthesis can succeed even when a general depth-limited induction search returns `UNKNOWN`.
 
-The result depends on the grammar, group expansion, type checker, symbolic encoding and SMT solver. It establishes the contract as interpreted by these components. It cannot decide whether the author chose the right assumptions, priorities or meaning of fairness. Use independent examples and review the [expanded documents](../examples/expanded/) before relying on a policy.
+The result depends on the grammar, group expansion, type checker, symbolic encoding and SMT solver. It establishes the contract as interpreted by these components. It cannot decide whether the author chose the right assumptions, priorities or meaning of fairness. Use independent examples and review the [expanded documents](../examples/README.md) before relying on a policy.
 
 ## Proof search
 
@@ -147,10 +147,10 @@ This proof assumes the [settled signal contract](integration.md#systemc) and the
 ## Recheck the evidence
 
 ```sh
-plainstep prove examples/counter.english --depth 12 --strict \
+plainstep prove examples/counter/src/counter.english --depth 12 --strict \
   --smt2 build/VisitorCounter.smt2 --traces build/visitor-counter
 z3 build/VisitorCounter.smt2
-plainstep run examples/counter.english build/visitor-counter/goal-08.jsonl
+plainstep run examples/counter/src/counter.english build/visitor-counter/goal-08.jsonl
 ```
 
 For a successful proof Z3 prints `sat`, `unsat`, `unsat` for feasibility, the base counterexample query and the induction counterexample query. Each query is independent, separated by an SMT-LIB reset. The export contains the final proof queries, not a formal proof certificate or the implementation comparisons. If the result is a counterexample, the second query is satisfiable.

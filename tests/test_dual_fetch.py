@@ -11,8 +11,8 @@ from plainstep.challenge import challenge
 from plainstep.proof import prove
 from plainstep.symbolic import unroll
 
-SPEC = Path("examples/dual_fetch.english")
-DETAILED = Path("examples/refinements/dual_fetch.english")
+SPEC = Path("examples/dual_fetch/src/dual_fetch.english")
+DETAILED = Path("examples/dual_fetch/src/refinements/dual_fetch.english")
 
 
 def encode(pc, words):

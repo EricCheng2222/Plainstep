@@ -4,7 +4,7 @@ A Plainstep file defines a block or connects other blocks. The parent names the 
 
 ## Read a system from the top
 
-The [APB subsystem](../examples/APB_system.english) imports a [master](../examples/APB_master.english) and a [peripheral](../examples/APB_slave.english). The master sends a command and the peripheral returns completion, error and read data.
+The [APB subsystem](../examples/apb/src/APB_system.english) imports a [master](../examples/apb/src/APB_master.english) and a [peripheral](../examples/apb/src/APB_slave.english). The master sends a command and the peripheral returns completion, error and read data.
 
 ```english
 Include "APB_master.english" as the APB master.
@@ -26,7 +26,7 @@ Whenever the response is an error, the control register must stay the same.
 From the repository root, inspect the wiring before building anything.
 
 ```sh
-spec=examples/APB_system.english
+spec=examples/apb/src/APB_system.english
 uv run plainstep tree "$spec" --wires
 uv run plainstep check "$spec" --strict
 mkdir -p build
@@ -39,7 +39,7 @@ uv run plainstep check build/ApbSubsystem.english --strict
 | `controller` | `peripheral` | `psel`, `penable`, `pwrite`, `paddr`, `pwdata` |
 | `peripheral` | `controller` | `pready`, `pslverr`, `prdata` |
 
-The compact connection and the [expanded English](../examples/expanded/APB_system.english) produce the same hardware. Expansion spells out individual wires, public ports and local definitions. It can travel as a single file. The expansion contains the lowered rules, so keep the original source for reviewing high-level choices, comments and preferences.
+The compact connection and the [expanded English](../examples/apb/output/APB_system.expanded.english) produce the same hardware. Expansion spells out individual wires, public ports and local definitions. It can travel as a single file. The expansion contains the lowered rules, so keep the original source for reviewing high-level choices, comments and preferences.
 
 ## Name groups and repeat wires
 
@@ -51,7 +51,7 @@ Treat front, rear, meter, and bell as listeners.
 For each listener, connect the event interface of the source to the event interface of that listener.
 ```
 
-The [broadcast example](../examples/one_to_four/broadcast/fanout.english) sends one event to four listeners. The following forms also work for exposures and requirements. Membership and pair order come from the written list.
+The [broadcast example](../examples/fanout/src/fanout.english) sends one event to four listeners. The following forms also work for exposures and requirements. Membership and pair order come from the written list.
 
 | Form | Instances visited |
 | --- | --- |
@@ -78,9 +78,9 @@ Unmapped accesses must return an error.
 At most one peripheral may be selected.
 ```
 
-The [short document](../examples/APB_minimal.english) resolves `patterns/APB_interconnect.english` beside the source. The [pattern](../examples/patterns/APB_interconnect.english) selects default component types, sets the clock convention, checks pin names, requests a disjoint range per destination, and supplies an ordinary component definition. It controls which side inputs are exposed by default. Explicit wires and exposures take precedence. Other inputs must still be driven. In the [mixed design](../examples/APB_mixed.english) each peripheral has its own definition. A `Treat` sentence establishes their order.
+The [short document](../examples/apb/src/APB_minimal.english) resolves `patterns/APB_interconnect.english` beside the source. The [pattern](../examples/apb/src/patterns/APB_interconnect.english) selects default component types, sets the clock convention, checks pin names, requests a disjoint range per destination, and supplies an ordinary component definition. It controls which side inputs are exposed by default. Explicit wires and exposures take precedence. Other inputs must still be driven. In the [mixed design](../examples/apb/src/APB_mixed.english) each peripheral has its own definition. A `Treat` sentence establishes their order.
 
-Use `Use "path.english" as the name pattern.` for a local alias. The same [pattern mechanism](patterns.md) connects the classifier to counters in a [software service](../examples/software/ticket_counts.english). A pattern can bind one instance or a group on either side. The pattern name carries no protocol semantics in the compiler.
+Use `Use "path.english" as the name pattern.` for a local alias. The same [pattern mechanism](patterns.md) connects the classifier to counters in a [software service](../examples/ticket_routing/src/ticket_counts.english). A pattern can bind one instance or a group on either side. The pattern name carries no protocol semantics in the compiler.
 
 ## Verify the connections independently
 
@@ -106,7 +106,7 @@ Use unconditional, same-step `Require` sentences in a block. Use ordinary system
 - A build resolves each file once. Different parents can reuse it through different local names. Unused imports, duplicate local names, recursive imports and conflicting definitions of a generated module all fail. A child error includes the referring sentence and the failing line in the child.
 - Each file has its own vocabulary. A parent sees public ports and named interfaces. A direct leaf register can be exposed explicitly for observation. To carry a register across another boundary, expose it from the inner system first.
 
-The [four-stage buffer](../examples/four_buffers.english) uses the [two-stage buffer](../examples/two_buffers.english) twice. Each pair contains two instances of [one buffer](../examples/buffer.english). Run `uv run plainstep tree examples/four_buffers.english`.
+The [four-stage buffer](../examples/buffer/src/four_buffers.english) uses the [two-stage buffer](../examples/buffer/src/two_buffers.english) twice. Each pair contains two instances of [one buffer](../examples/buffer/src/buffer.english). Run `uv run plainstep tree examples/buffer/src/four_buffers.english`.
 
 ```
 FourStageBuffer
@@ -164,18 +164,18 @@ An imported controller may use `Maximize`, `Minimize` or `Prefer`. The normal ch
 ## Compile, verify and simulate
 
 ```sh
-spec=examples/APB_system.english
+spec=examples/apb/src/APB_system.english
 uv run --extra rtl plainstep compile "$spec" --verified --challenge --target verilog -o build/apb
 uv run plainstep compile "$spec" --verified --challenge --target systemc -o build/apb-sc
-uv run plainstep dv "$spec" --trace examples/APB_system.jsonl --strict --run icarus --waves
-uv run python -m examples.apb.check_link
+uv run plainstep dv "$spec" --trace examples/apb/src/APB_system.jsonl --strict --run icarus --waves
+uv run python -m examples.apb.src.check_link
 ```
 
-- [Verilog](../examples/verilog/ApbSubsystem.v) instantiates the children with named port bindings. Yosys flattens the implementation for comparison with the closed IR. The wrapper shares one synchronous active-high reset.
-- [SystemC](../examples/systemc/ApbSubsystem.hpp) instantiates child modules and connects them with typed channels. The source checker reads the child operations, checks the actual bindings and process sensitivities, and resolves the signal dependencies before comparing settled behavior with the IR.
+- [Verilog](../examples/apb/output/ApbSubsystem.v) instantiates the children with named port bindings. Yosys flattens the implementation for comparison with the closed IR. The wrapper shares one synchronous active-high reset.
+- [SystemC](../examples/apb/output/ApbSubsystem.hpp) instantiates child modules and connects them with typed channels. The source checker reads the child operations, checks the actual bindings and process sensitivities, and resolves the signal dependencies before comparing settled behavior with the IR.
 - Python and C expose one step over the combined state. The JSON IR includes the closed equations, port bindings and unique module definitions. A verified build records the SHA-256 digest of each transitive source dependency and checks for changes before publishing.
 - The [APB walkthrough](../examples/apb/README.md) describes the separate register model, symbolic wiring comparison and the 29-cycle directed trace. Use `--run all` with Icarus, Verilator and SystemC installed.
 
 Each emitted hardware file contains its complete hierarchy. Compile the top file once. Supplying the same leaf definitions separately to a tool can cause duplicate module definitions. Imported definitions are Plainstep `.english` files. External RTL or C++ implementations can be checked through the [integration interfaces](integration.md).
 
-From Python, `load("examples/APB_system.english")` resolves dependencies automatically. For in-memory text, pass `base_dir` explicitly to `compile_document` or `compile_text`. A self-contained expansion needs no directory.
+From Python, `load("examples/apb/src/APB_system.english")` resolves dependencies automatically. For in-memory text, pass `base_dir` explicitly to `compile_document` or `compile_text`. A self-contained expansion needs no directory.

@@ -21,15 +21,15 @@ After the title and optional purpose, write a composition, ordinary declarations
 
 ### Composing components
 
-`Include "buffer.english" as the buffer.` makes a component available in this document. `The system contains a buffer called upstream.` creates one instance. Add another instance, `Connect` their ports, and `Expose` the signals seen by the caller. `Both components share the same clock and reset.` declares one synchronous domain. See [two buffers](../examples/two_buffers.english) and [the full composition grammar and examples](composition.md).
+`Include "buffer.english" as the buffer.` makes a component available in this document. `The system contains a buffer called upstream.` creates one instance. Add another instance, `Connect` their ports, and `Expose` the signals seen by the caller. `Both components share the same clock and reset.` declares one synchronous domain. See [two buffers](../examples/buffer/src/two_buffers.english) and [the full composition grammar and examples](composition.md).
 
 Use `plainstep tree FILE --wires` to inspect directions. Run `plainstep check FILE` while writing to catch wiring, safety and ambiguity problems. A quoted path preserves its spelling and may contain periods. A quoted endpoint names an existing phrase, such as `"the sender can proceed"`.
 
 ### Ordered streams
 
-The example opts into its vocabulary with `Use "patterns/ordered_stream.english" for this behavior.` The [pattern](../examples/patterns/ordered_stream.english) supplies the following conventions.
+The example opts into its vocabulary with `Use "patterns/ordered_stream.english" for this behavior.` The [pattern](../examples/dual_fetch/src/patterns/ordered_stream.english) supplies the following conventions.
 
-Use [dual fetch](../examples/dual_fetch.english) as a starting point. Its seven sentences specify the fetch limit, handling of gaps, item width, address range, buffering, delivery order and redirect policy. Keep the sentence order. You can rename the items and consumer. Use single words or hyphenated names, with plurals formed by adding `s`. For example, a stream can deliver samples to playback.
+Use [dual fetch](../examples/dual_fetch/src/dual_fetch.english) as a starting point. Its seven sentences specify the fetch limit, handling of gaps, item width, address range, buffering, delivery order and redirect policy. Keep the sentence order. You can rename the items and consumer. Use single words or hyphenated names, with plurals formed by adding `s`. For example, a stream can deliver samples to playback.
 
 Fetch and delivery widths can differ. Each ranges from one to four items per cycle. A buffer holds one to eight items and must fit one complete batch in either direction. Word and address widths range from 1 to 256 bits. There must be more distinct addresses than buffer entries so that pointer distance uniquely represents occupancy. Addresses wrap.
 
@@ -37,9 +37,9 @@ One cycle consumes as many of the oldest buffered items as the consumer accepts.
 
 ### Pipelines
 
-The example selects `Use "patterns/staged_execution.english" for this behavior.` The [pattern](../examples/patterns/staged_execution.english) defines the following scheduling policy.
+The example selects `Use "patterns/staged_execution.english" for this behavior.` The [pattern](../examples/pipeline/src/patterns/staged_execution.english) defines the following scheduling policy.
 
-Use the [accumulator CPU](../examples/accumulator.english) to specify a sequence of at least two distinct stages. The first stage reads an externally supplied item at the current address. Each subsequent stage receives the preceding stage's item on an advancing edge. All occupied stages work concurrently. A stall holds the entire pipeline, including its address and architectural quantities. Reset starts with no pending items.
+Use the [accumulator CPU](../examples/pipeline/src/accumulator.english) to specify a sequence of at least two distinct stages. The first stage reads an externally supplied item at the current address. Each subsequent stage receives the preceding stage's item on an advancing edge. All occupied stages work concurrently. A stall holds the entire pipeline, including its address and architectural quantities. Reset starts with no pending items.
 
 An `If` rule acts on the item in the final stage. Up to eight effects may add, subtract, set a quantity or jump to a constant address. Every right-hand side reads the same old state. An unmatched quantity holds its value. A jump requires the explicit sentence “A taken jump discards all younger instructions.” A taken jump empties the younger stages and restarts fetching at the target. The compiler generates a failed proof obligation if two effects can write one quantity on the same step. Check the proof before relying on a policy.
 
@@ -204,7 +204,7 @@ At most two workers may be running.
 
 `Treat` introduces two to eight distinct subjects and a single-word role with a regular plural ending in `s`. Use `that worker` inside a `For each worker,` sentence. The expansion substitutes each named subject in list order. This order matters for preferences. A group body must be a single complete sentence. Nested groups and multi-sentence blocks are excluded.
 
-`At most N workers may be running.` sets a ceiling. `At least N workers must be running.` sets a floor. `Exactly N workers must be running.` sets both. A count from zero through the group size is allowed. Use the singular for one. A guard such as `Whenever all workers are ready, exactly two workers must be running.` can limit a rule to an explicitly defined condition. In that sentence “all workers are ready” is a named fact with a definition in the [equal-share example](../examples/synthesis/equal_share.english).
+`At most N workers may be running.` sets a ceiling. `At least N workers must be running.` sets a floor. `Exactly N workers must be running.` sets both. A count from zero through the group size is allowed. Use the singular for one. A guard such as `Whenever all workers are ready, exactly two workers must be running.` can limit a rule to an explicitly defined condition. In that sentence “all workers are ready” is a named fact with a definition in the [equal-share example](../examples/equal_share/src/equal_share.english).
 
 ## Sentence patterns
 

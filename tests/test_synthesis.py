@@ -20,13 +20,11 @@ from plainstep.prove_python import prove_python
 from plainstep.runtime import Machine
 from plainstep.symbolic import all_of, any_of, unroll
 
-ROOT = Path("examples/synthesis")
-EXAMPLES = sorted(ROOT.glob("*.english"))
 BOTH = (False, True)
 
 
 def source(name):
-    return (ROOT / f"{name}.english").read_text()
+    return Path(f"examples/{name}/src/{name}.english").read_text()
 
 
 def test_exported_boolean_identities_are_valid_smtlib(tmp_path):
@@ -44,11 +42,14 @@ def test_exported_boolean_identities_are_valid_smtlib(tmp_path):
         assert not re.search(r"(?<!\()\b(?:and|or)\b", formulas)
 
 
-@pytest.mark.parametrize("path", EXAMPLES)
-def test_synthesis_is_deterministic_and_expands_to_standalone_english(path):
+def test_synthesis_is_deterministic_and_expands_to_standalone_english(synthesis_spec):
+    path = synthesis_spec
     doc = compile_document(path.read_text())
     assert doc.synthesis.startswith("SYNTHESIZED")
-    assert doc.expanded == (Path("examples/expanded") / path.name).read_text()
+    assert (
+        doc.expanded
+        == (path.parent.parent / "output" / f"{path.stem}.expanded.english").read_text()
+    )
     assert doc.expanded == expand(path.read_text()) == expand(doc.expanded)
     assert "_choice_" not in str(doc.model.to_dict())
     rebuilt = compile_document(doc.expanded)
@@ -59,8 +60,8 @@ def test_synthesis_is_deterministic_and_expands_to_standalone_english(path):
     assert result.status == "proved" and not result.missing(doc.model)
 
 
-@pytest.mark.parametrize("path", EXAMPLES)
-def test_replay_synthesis_certificate(path, tmp_path, capsys):
+def test_replay_synthesis_certificate(synthesis_spec, tmp_path, capsys):
+    path = synthesis_spec
     out = tmp_path / "proof" / "policy.smt2"
     assert main(["synthesize", str(path), "--smt2", str(out)]) == 0
     assert capsys.readouterr().out.endswith(expand(path.read_text()))
@@ -103,9 +104,9 @@ def test_shipping_matches_independent_oracle_for_every_32_bit_weight():
 
 
 def test_arbitration_synthesizes_only_one_wait_bit_and_respects_cancellation():
-    model = load(ROOT / "arbiter.english")
+    model = load(Path("examples/arbiter/src/arbiter.english"))
     assert [s.type.width for s in model.states] == [1]
-    assert Verilog(model).source() == Path("examples/verilog/FairArbiter.v").read_text()
+    assert Verilog(model).source() == Path("examples/arbiter/output/FairArbiter.v").read_text()
     for sequence in product(list(product(BOTH, repeat=2)), repeat=4):
         machine = Machine(model)
         owed = None
@@ -159,7 +160,7 @@ def test_loss_can_be_forced_several_steps_after_reset():
 
 
 def test_managed_display_and_ordinary_report_observe_distinct_instants():
-    machine = Machine(load(ROOT / "display.english"))
+    machine = Machine(load(Path("examples/display/src/display.english")))
     events = [(True, True), (True, False), (True, False), (True, True), (False, True)]
     trace = [
         machine.step(dict(room_is_occupied=present, key_is_pressed=key)) for present, key in events
@@ -169,7 +170,7 @@ def test_managed_display_and_ordinary_report_observe_distinct_instants():
 
 
 def test_no_artifact_on_impossible_grants(tmp_path, capsys):
-    path = ROOT / "rejected/immediate.english"
+    path = Path("examples/arbiter/src/rejected/immediate.english")
     assert main(["compile", str(path), "-o", str(tmp_path)]) == 2
     message = capsys.readouterr().err
     assert "UNREALIZABLE" in message
@@ -180,7 +181,7 @@ def test_no_artifact_on_impossible_grants(tmp_path, capsys):
 
 
 def test_report_preserves_source_expansion_and_policy(tmp_path, capsys):
-    path = ROOT / "issue.english"
+    path = Path("examples/issue/src/issue.english")
     report = tmp_path / "review.html"
     assert main(["prove", str(path), "--strict", "--report", str(report)]) == 0
     text = report.read_text()
@@ -194,7 +195,7 @@ def test_report_preserves_source_expansion_and_policy(tmp_path, capsys):
     copy.write_text(path.read_text())
     assert main(["synthesize", str(copy), "--smt2", str(copy)]) == 2
     assert copy.read_text() == path.read_text()
-    assert main(["synthesize", "examples/counter.english"]) == 2
+    assert main(["synthesize", "examples/counter/src/counter.english"]) == 2
 
 
 def test_certificate_detects_lowering_error_that_safety_alone_would_miss(monkeypatch):

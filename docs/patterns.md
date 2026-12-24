@@ -124,9 +124,9 @@ The [connection checks](composition.md#verify-the-connections-independently) can
 
 | Short specification | Local definition | What to review |
 | --- | --- | --- |
-| [Ticket counts](../examples/software/ticket_counts.english) | [Count by queue](../examples/software/patterns/count_by_queue.english) | A named choice drives exactly one counter. |
-| [Four peripheral windows](../examples/APB_minimal.english) | [Interconnect](../examples/patterns/APB_interconnect.english) | Routing, offsets, independent endpoint checks and error behavior. |
-| [Accumulator](../examples/accumulator.english) | [Staged execution](../examples/patterns/staged_execution.english) | Registers, simultaneous updates, stalls and flushing. |
-| [Dual fetch](../examples/dual_fetch.english) | [Ordered stream](../examples/patterns/ordered_stream.english) | Retained items, first gap, backpressure and redirect. |
+| [Ticket counts](../examples/ticket_routing/src/ticket_counts.english) | [Count by queue](../examples/ticket_routing/src/patterns/count_by_queue.english) | A named choice drives exactly one counter. |
+| [Four peripheral windows](../examples/apb/src/APB_minimal.english) | [Interconnect](../examples/apb/src/patterns/APB_interconnect.english) | Routing, offsets, independent endpoint checks and error behavior. |
+| [Accumulator](../examples/pipeline/src/accumulator.english) | [Staged execution](../examples/pipeline/src/patterns/staged_execution.english) | Registers, simultaneous updates, stalls and flushing. |
+| [Dual fetch](../examples/dual_fetch/src/dual_fetch.english) | [Ordered stream](../examples/dual_fetch/src/patterns/ordered_stream.english) | Retained items, first gap, backpressure and redirect. |
 
 Older short architecture sources need the `Use "patterns/staged_execution.english" for this behavior.` or `Use "patterns/ordered_stream.english" for this behavior.` sentence and the corresponding pattern file. Existing closed expansions need no migration. The project examples already include the references. In Python use `load(path)`, or `compile_document(source, base_dir=project_directory)` for in-memory text.

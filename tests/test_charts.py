@@ -11,7 +11,7 @@ from plainstep.cli import main
 from plainstep.proof import prove
 from plainstep.runtime import Machine, replay
 
-SPEC = "examples/synthesis/arbiter.english"
+SPEC = "examples/arbiter/src/arbiter.english"
 
 
 class Timing(HTMLParser):
@@ -53,18 +53,18 @@ def test_chart_shows_exact_witnesses_and_deadlines_in_review(tmp_path):
 
 def test_jump_to_counterexample_and_export_its_failure(tmp_path):
     report = tmp_path / "failed.html"
-    assert main(["chart", "examples/overflow.english", "-o", str(report)]) == 1
+    assert main(["chart", "examples/overflow/src/overflow.english", "-o", str(report)]) == 1
     case = read_chart(report).traces[0]
     assert case["title"] == "Counterexample" and case["focus"] == 3
     assert any(row["values"][3] == "Failed" for row in case["rows"])
-    frames = list(replay(load("examples/overflow.english"), StringIO(case["trace"])))
+    frames = list(replay(load("examples/overflow/src/overflow.english"), StringIO(case["trace"])))
     assert frames[-1].failures
 
 
 def test_supplied_trace_is_checked_and_wide_models_remain_viewable(tmp_path):
     report = tmp_path / "replay.html"
-    trace = "examples/dual_fetch.jsonl"
-    cmd = ["chart", "examples/dual_fetch.english", "--trace", trace]
+    trace = "examples/dual_fetch/src/dual_fetch.jsonl"
+    cmd = ["chart", "examples/dual_fetch/src/dual_fetch.english", "--trace", trace]
     assert main([*cmd, "-o", str(report)]) == 0
     chart = read_chart(report)
     assert chart.editor is None
@@ -167,10 +167,10 @@ def test_published_demo_and_review_follow_generated_arbiter(tmp_path):
 def test_published_apb_chart_and_slide_match_the_checked_trace():
     from xml.etree import ElementTree
 
-    model = load("examples/APB_master.english")
+    model = load("examples/apb/src/APB_master.english")
     chart = read_chart(Path("docs/slides/apb-review.html"))
     cases = [list(replay(model, StringIO(case["trace"]))) for case in chart.traces]
-    supplied = Path("examples/APB_master.jsonl").read_text()
+    supplied = Path("examples/apb/src/APB_master.jsonl").read_text()
     assert cases[0] == list(replay(model, StringIO(supplied)))
     assert len(cases[0]) == 29
     html = Path("docs/index.html").read_text()

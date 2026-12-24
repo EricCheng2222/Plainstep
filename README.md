@@ -6,6 +6,8 @@ Plainstep compiles **controlled English** into **Python, C11, SystemC and synthe
 
 Use the arrow keys or swipe to navigate. Press `F` for full screen and `S` for presenter notes.
 
+[Browse the examples](examples/README.md). Each project keeps its specifications and test inputs in `src/` and its generated files in `output/`. For instance, compare the [dual-fetch specification](examples/dual_fetch/src/dual_fetch.english) with the [expanded English](examples/dual_fetch/output/dual_fetch.expanded.english) and [Verilog](examples/dual_fetch/output/DualFetch.v).
+
 ## Why Plainstep?
 
 The goal is to let people review the same rules that drive the software and hardware. An architect can specify what the system observes, what it can decide, which guarantees it must keep and how to choose among safe alternatives.
@@ -45,18 +47,18 @@ The compiler exposes its rules through `expand` and its typed intermediate repre
 
 ## Try two software services
 
-The [ticket router](examples/software/ticket_routing.english) decides who should handle a request. An outage always takes priority. If a customer needs help with both an account and an invoice, two written preferences settle the choice. The [booking service](examples/software/room_booking.english) remembers the guest who reserved a room. The owner can repeat a booking or cancel it. A different guest's cancellation leaves the booking intact.
+The [ticket router](examples/ticket_routing/src/ticket_routing.english) decides who should handle a request. An outage always takes priority. If a customer needs help with both an account and an invoice, two written preferences settle the choice. The [booking service](examples/room_booking/src/room_booking.english) remembers the guest who reserved a room. The owner can repeat a booking or cancel it. A different guest's cancellation leaves the booking intact.
 
 ```sh
-uv run python -m examples.software.demo
-uv run python -m examples.software.demo --counts
+uv run python -m tools.run_software
+uv run python -m tools.run_software --counts
 ```
 
-Both commands run generated Python and compile and run generated C11. Add `--python-only` to skip the C compiler. The second command [connects the router to four counters](examples/software/ticket_counts.english). See the [software walkthrough](examples/software/README.md) for function calls, traces and proofs.
+Both commands run generated Python and compile and run generated C11. Add `--python-only` to skip the C compiler. The second command [connects the router to four counters](examples/ticket_routing/src/ticket_counts.english). The [ticket routing](examples/ticket_routing/README.md) and [room booking](examples/room_booking/README.md) guides cover function calls, traces and proofs.
 
 ## Describe an interconnect in English
 
-The [complete input](examples/APB_minimal.english) below connects one controller to four independent register banks in this project.
+The [complete input](examples/apb/src/APB_minimal.english) below connects one controller to four independent register banks in this project.
 
 ```text
 The system contains an APB master called controller.
@@ -76,25 +78,25 @@ At most one peripheral may be selected.
 ```
 
 ```sh
-spec=examples/APB_minimal.english
+spec=examples/apb/src/APB_minimal.english
 uv run plainstep tree "$spec" --wires
 uv run plainstep expand "$spec"
 uv run plainstep check "$spec" --strict
 ```
 
-The words “APB interconnect” select a [project-local definition](examples/patterns/APB_interconnect.english). It specifies the decoder, local addresses, return multiplexer, and rules for errors and wait cycles. It uses the [master](examples/APB_master.english) and [slave](examples/APB_slave.english) definitions beside the input. Read the [self-contained expansion](examples/expanded/APB_minimal.english) to inspect all 40 connections and the generated requirements. The compiler has no built-in knowledge of the protocol.
+The words “APB interconnect” select a [project-local definition](examples/apb/src/patterns/APB_interconnect.english). It specifies the decoder, local addresses, return multiplexer, and rules for errors and wait cycles. It uses the [master](examples/apb/src/APB_master.english) and [slave](examples/apb/src/APB_slave.english) definitions beside the input. Read the [self-contained expansion](examples/apb/output/APB_minimal.expanded.english) to inspect all 40 connections and the generated requirements. The compiler has no built-in knowledge of the protocol.
 
 | Design | English | Verilog | SystemC |
 | --- | --- | --- | --- |
-| Four register banks with observable state | [System](examples/APB_four.english) · [Expansion](examples/expanded/APB_four.english) | [RTL](examples/verilog/FourBankApbSystem.v) | [Model](examples/systemc/FourBankApbSystem.hpp) |
-| Register bank, ID, mailbox and status | [System](examples/APB_mixed.english) · [Expansion](examples/expanded/APB_mixed.english) | [RTL](examples/verilog/MixedApbSystem.v) | [Model](examples/systemc/MixedApbSystem.hpp) |
-| One event delivered to four listeners | [System](examples/one_to_four/broadcast/fanout.english) | [RTL](examples/verilog/PulseHub.v) | [Model](examples/systemc/PulseHub.hpp) |
+| Four register banks with observable state | [System](examples/apb/src/APB_four.english) · [Expansion](examples/apb/output/APB_four.expanded.english) | [RTL](examples/apb/output/FourBankApbSystem.v) | [Model](examples/apb/output/FourBankApbSystem.hpp) |
+| Register bank, ID, mailbox and status | [System](examples/apb/src/APB_mixed.english) · [Expansion](examples/apb/output/APB_mixed.expanded.english) | [RTL](examples/apb/output/MixedApbSystem.v) | [Model](examples/apb/output/MixedApbSystem.hpp) |
+| One event delivered to four listeners | [System](examples/fanout/src/fanout.english) | [RTL](examples/fanout/output/PulseHub.v) | [Model](examples/fanout/output/PulseHub.hpp) |
 
-The [one-to-four walkthrough](examples/one_to_four/README.md) includes hand-wired references and a symbolic comparison of each port, public output and next state. A separate check gives the components arbitrary outputs. It can detect a crossed wire even when two devices happen to return the same value.
+The [one-to-four walkthrough](examples/apb/interconnect.md) includes hand-wired references and a symbolic comparison of each port, public output and next state. A separate check gives the components arbitrary outputs. It can detect a crossed wire even when two devices happen to return the same value.
 
 ## Connect two components in English
 
-The [APB subsystem](examples/APB_system.english) connects two independently defined blocks. Each child declares the pins in its APB interface. One sentence connects five signals toward the peripheral and three back to the controller.
+The [APB subsystem](examples/apb/src/APB_system.english) connects two independently defined blocks. Each child declares the pins in its APB interface. One sentence connects five signals toward the peripheral and three back to the controller.
 
 ```english
 This specification describes an APB subsystem.
@@ -117,52 +119,52 @@ Whenever the response is an error, the control register must stay the same.
 `Include` gives a definition a local name. Each instance gets its own state. You can put includes in any order and reuse the same file through several parents. Plainstep reads each file once per build. There are no macros, header guards or search paths to manage.
 
 ```sh
-spec=examples/APB_system.english
+spec=examples/apb/src/APB_system.english
 uv run plainstep tree "$spec" --wires
 uv run plainstep check "$spec" --strict
 uv run plainstep expand "$spec"
 uv run --extra rtl plainstep compile "$spec" --target verilog --verified --challenge -o build/apb
 ```
 
-`check` catches wiring errors before generating code. It then checks the claims and looks for two different answers allowed by the same requirements, including on internal wires. A connected receiver's assumptions become obligations for the system. Try `uv run plainstep check examples/incomplete.english` to see a concrete ambiguity.
+`check` catches wiring errors before generating code. It then checks the claims and looks for two different answers allowed by the same requirements, including on internal wires. A connected receiver's assumptions become obligations for the system. Try `uv run plainstep check examples/incomplete/src/incomplete.english` to see a concrete ambiguity.
 
-Inspect [every connection in expanded English](examples/expanded/APB_system.english), the [Verilog hierarchy](examples/verilog/ApbSubsystem.v) or the [SystemC hierarchy](examples/systemc/ApbSubsystem.hpp). For a three-level example, the [four-stage buffer](examples/four_buffers.english) reuses a [two-stage design](examples/two_buffers.english) twice. See [composition, naming and diagnostics](docs/composition.md).
+Inspect [every connection in expanded English](examples/apb/output/APB_system.expanded.english), the [Verilog hierarchy](examples/apb/output/ApbSubsystem.v) or the [SystemC hierarchy](examples/apb/output/ApbSubsystem.hpp). For a three-level example, the [four-stage buffer](examples/buffer/src/four_buffers.english) reuses a [two-stage design](examples/buffer/src/two_buffers.english) twice. See [composition, naming and diagnostics](docs/composition.md).
 
 ## Run an APB transfer
 
-The [APB master](examples/APB_master.english) accepts a request. The [APB slave](examples/APB_slave.english) can make it wait. In the [timing chart](https://ericcheng2222.github.io/Plainstep/slides/apb-review.html#timing), the master holds the write through two wait cycles. The write completes at step 4 and the next transfer reads back `0x12345678` at step 6.
+The [APB master](examples/apb/src/APB_master.english) accepts a request. The [APB slave](examples/apb/src/APB_slave.english) can make it wait. In the [timing chart](https://ericcheng2222.github.io/Plainstep/slides/apb-review.html#timing), the master holds the write through two wait cycles. The write completes at step 4 and the next transfer reads back `0x12345678` at step 6.
 
 From the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/) and Icarus Verilog installed, run
 
 ```sh
-uv run plainstep dv examples/APB_system.english --trace examples/APB_system.jsonl \
+uv run plainstep dv examples/apb/src/APB_system.english --trace examples/apb/src/APB_system.jsonl \
   --strict --run icarus --waves
 ```
 
-An [independent register model](examples/apb/transactions.py) supplies the expected results. The 29 cycles include 10 transfers, 7 wait cycles and 2 expected error responses. Find the waveform and simulation report in `build/dv/ApbSubsystem/`. For a separate symbolic cross-check, `uv run python -m examples.apb.check_link` checks 18 transaction properties, reset and 20 comparisons between the compiler's connections and an independently wired pair.
+An [independent register model](examples/apb/src/transactions.py) supplies the expected results. The 29 cycles include 10 transfers, 7 wait cycles and 2 expected error responses. Find the waveform and simulation report in `build/dv/ApbSubsystem/`. For a separate symbolic cross-check, `uv run python -m examples.apb.src.check_link` checks 18 transaction properties, reset and 20 comparisons between the compiler's connections and an independently wired pair.
 
 ### Generate SystemC and simulation tests
 
 ```sh
-spec=examples/APB_master.english
+spec=examples/apb/src/APB_master.english
 uv run plainstep compile "$spec" --target systemc --verified -o build
-uv run plainstep dv "$spec" --trace examples/APB_master.jsonl \
+uv run plainstep dv "$spec" --trace examples/apb/src/APB_master.jsonl \
   --goals --cycles 1000 --seed 42 --strict --run icarus --waves
 ```
 
-The first command validates the [generated SystemC header](examples/systemc/ApbMaster.hpp) against the IR with Z3. The second runs Icarus and writes the results to `build/dv/ApbMaster/ApbMaster.dv.json`. Omit `--run icarus --waves` to generate the files without a simulator.
+The first command validates the [generated SystemC header](examples/apb/output/ApbMaster.hpp) against the IR with Z3. The second runs Icarus and writes the results to `build/dv/ApbMaster/ApbMaster.dv.json`. Omit `--run icarus --waves` to generate the files without a simulator.
 
-See a generated [SystemVerilog testbench](examples/dv/ApbSlave_tb.sv), [SystemC testbench](examples/dv/ApbSlave_tb.cpp), [passive RTL monitor](examples/dv/ApbSlave_monitor.sv) and [shared vectors](examples/dv/ApbSlave.mem) for the companion slave.
+See a generated [SystemVerilog testbench](examples/apb/output/dv/ApbSlave_tb.sv), [SystemC testbench](examples/apb/output/dv/ApbSlave_tb.cpp), [passive RTL monitor](examples/apb/output/dv/ApbSlave_monitor.sv) and [shared vectors](examples/apb/output/dv/ApbSlave.mem) for the companion slave.
 
-With SystemC installed, use `--run both` to run the same vectors in Icarus and SystemC. For the **connected pair**, run `uv run python -m examples.apb.run --run all --waves` to include Verilator too. Add `--extra-transfers 1000 --seed 42` to vary wait cycles, idle gaps, addresses and data. See [simulation setup, coverage and custom DUTs](docs/dv.md) and the [APB walkthrough](examples/apb/README.md).
+With SystemC installed, use `--run both` to run the same vectors in Icarus and SystemC. For the **connected pair**, run `uv run python -m examples.apb.src.run --run all --waves` to include Verilator too. Add `--extra-transfers 1000 --seed 42` to vary wait cycles, idle gaps, addresses and data. See [simulation setup, coverage and custom DUTs](docs/dv.md) and the [APB walkthrough](examples/apb/README.md).
 
 ## See what a requirement means
 
 [Try the arbiter chart](https://ericcheng2222.github.io/Plainstep/slides/arbiter-review.html#timing). Both clients request the bus at step 0. The reader goes first, so the writer must be satisfied by step 1. Select **Try different inputs** and withdraw the writer’s request at step 1. Does that count as satisfying the writer? The specification says yes. A reviewer decides whether that matches the intended contract.
 
 ```sh
-uv run plainstep chart examples/synthesis/arbiter.english -o build/arbiter.html
-uv run plainstep chart examples/dual_fetch.english --trace examples/dual_fetch.jsonl -o build/fetch.html
+uv run plainstep chart examples/arbiter/src/arbiter.english -o build/arbiter.html
+uv run plainstep chart examples/dual_fetch/src/dual_fetch.english --trace examples/dual_fetch/src/dual_fetch.jsonl -o build/fetch.html
 ```
 
 The offline chart shows the inputs, outputs, state before and after each step, and which deadlines remain open. [Explore traces and counterexamples](docs/verification.md#read-a-timing-chart).
@@ -172,7 +174,7 @@ The offline chart shows the inputs, outputs, state before and after each step, a
 From a checkout with [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, run
 
 ```sh
-spec=examples/synthesis/arbiter.english
+spec=examples/arbiter/src/arbiter.english
 uv run plainstep expand "$spec"
 uv run --extra rtl plainstep compile "$spec" --verified --challenge --target verilog -o build
 ```
@@ -181,7 +183,7 @@ Open `build/FairArbiter.review.html` to review the requirements, the alternative
 
 ## Synthesize a controller
 
-How many instructions should a two-wide processor issue this cycle? The [issue specification](examples/synthesis/issue.english) gives the constraints and an objective. It leaves the decision logic open.
+How many instructions should a two-wide processor issue this cycle? The [issue specification](examples/issue/src/issue.english) gives the constraints and an objective. It leaves the decision logic open.
 
 ```text
 This specification describes an issue controller.
@@ -201,19 +203,19 @@ Maximize the issue count.
 Show an example where the issue count is two.
 ```
 
-Issuing zero would satisfy all four hard requirements. **Maximize** tells the compiler to issue as much as possible while keeping those guarantees. Plainstep derives [two threshold rules and a default](examples/expanded/issue.english), then asks Z3 if a better safe choice exists for any legal input.
+Issuing zero would satisfy all four hard requirements. **Maximize** tells the compiler to issue as much as possible while keeping those guarantees. Plainstep derives [two threshold rules and a default](examples/issue/output/issue.expanded.english), then asks Z3 if a better safe choice exists for any legal input.
 
 ```sh
-plainstep synthesize examples/synthesis/issue.english
-plainstep expand examples/synthesis/issue.english
-plainstep compile examples/synthesis/issue.english --no-ties -o build
+plainstep synthesize examples/issue/src/issue.english
+plainstep expand examples/issue/src/issue.english
+plainstep compile examples/issue/src/issue.english --no-ties -o build
 ```
 
-The same solver can introduce memory. In the [parallel dispatcher](examples/synthesis/dispatch.english), three workers share two slots. Each continuously ready worker must run by the next step. The compiler derives [a policy with one bit of state](examples/expanded/dispatch.english). Adding [equal service under full demand](docs/synthesis.md#express-equal-service) changes both the schedule and the memory it needs. See the [generated Verilog](examples/verilog/ParallelDispatcher.v) or the [synthesis examples and proof walkthrough](docs/synthesis.md).
+The same solver can introduce memory. In the [parallel dispatcher](examples/dispatch/src/dispatch.english), three workers share two slots. Each continuously ready worker must run by the next step. The compiler derives [a policy with one bit of state](examples/dispatch/output/dispatch.expanded.english). Adding [equal service under full demand](docs/synthesis.md#express-equal-service) changes both the schedule and the memory it needs. See the [generated Verilog](examples/dispatch/output/ParallelDispatcher.v) or the [synthesis examples and proof walkthrough](docs/synthesis.md).
 
 ## Start with the architecture
 
-This [dual-fetch specification](examples/dual_fetch.english) describes which instructions should reach decode. Its project-local [ordered stream pattern](examples/patterns/ordered_stream.english) defines how to expand those sentences into registers, updates, checks and examples. Keep the pattern alongside the source, or use the self-contained expansion.
+This [dual-fetch specification](examples/dual_fetch/src/dual_fetch.english) describes which instructions should reach decode. Its project-local [ordered stream pattern](examples/dual_fetch/src/patterns/ordered_stream.english) defines how to expand those sentences into registers, updates, checks and examples. Keep the pattern alongside the source, or use the self-contained expansion.
 
 ```text
 This specification describes a dual fetch.
@@ -231,7 +233,7 @@ On a redirect, discard pending instructions and resume at the target address nex
 
 One phrase matters here. “Up to two” alone would allow the fetch unit to sit idle forever. “As many consecutive instructions as fit” requires it to make progress when data and space are available.
 
-Read the [architecture review](docs/architecture.md) for the stall and redirect cases, the [expanded English](examples/expanded/dual_fetch.english) for the detailed rules, or the [generated Verilog](examples/verilog/DualFetch.v). The [accumulator CPU](examples/accumulator.english) shows how to describe a pipeline through its stages and instruction behavior.
+Read the [architecture review](docs/architecture.md) for the stall and redirect cases, the [expanded English](examples/dual_fetch/output/dual_fetch.expanded.english) for the detailed rules, or the [generated Verilog](examples/dual_fetch/output/DualFetch.v). The [accumulator CPU](examples/pipeline/src/accumulator.english) shows how to describe a pipeline through its stages and instruction behavior.
 
 ## A two-bit counter
 
@@ -254,7 +256,7 @@ Whenever the count is three, the count must stay the same.
 Show an example where the count is three.
 ```
 
-**“When” defines behavior. “Whenever” states an independent obligation.** Remove “and the count is less than three” and the obligation fails. Four pulses produce the sequence 0 → 1 → 2 → 3 → 0. See the [deliberately faulty version](examples/overflow.english).
+**“When” defines behavior. “Whenever” states an independent obligation.** Remove “and the count is less than three” and the obligation fails. Four pulses produce the sequence 0 → 1 → 2 → 3 → 0. See the [deliberately faulty version](examples/overflow/src/overflow.english).
 
 The purpose sentence is for people. A human still has to ask whether the obligations capture everything the author meant. For example, a counter that never increments would satisfy the safety requirement above. The final sentence asks the solver to demonstrate that three can actually be reached.
 
@@ -284,37 +286,37 @@ Use Python 3.11 or newer. From the project directory, run the following commands
 ```sh
 uv sync --extra rtl
 source .venv/bin/activate
-plainstep explain examples/buffer.english
-plainstep compile examples/buffer.english -o build
-plainstep run examples/buffer.english examples/buffer.jsonl
+plainstep explain examples/buffer/src/buffer.english
+plainstep compile examples/buffer/src/buffer.english -o build
+plainstep run examples/buffer/src/buffer.english examples/buffer/src/buffer.jsonl
 ```
 
-To inspect how the compiler implements an architectural rule, run `plainstep expand examples/dual_fetch.english`. The expanded English is also valid compiler input.
+To inspect how the compiler implements an architectural rule, run `plainstep expand examples/dual_fetch/src/dual_fetch.english`. The expanded English is also valid compiler input.
 
 Alternatively, install with `python -m pip install -e '.[rtl]'` in a virtual environment. The optional `rtl` extra supplies Yosys for comparing Verilog. Without it, `python -m pip install -e .` supports the compiler, simulator, proof checker and Python comparisons. `python -m plainstep` also works as the command.
 
 ### Compile English into a C program
 
-The [visitor counter](examples/counter.english) accepts two input flags in declaration order. The first indicates an arrival and the second a departure. Try two arrivals followed by a departure.
+The [visitor counter](examples/counter/src/counter.english) accepts two input flags in declaration order. The first indicates an arrival and the second a departure. Try two arrivals followed by a departure.
 
 ```sh
-plainstep compile examples/counter.english --target c -o build
+plainstep compile examples/counter/src/counter.english --target c -o build
 cc -std=c11 -Wall -Wextra build/VisitorCounter.c build/VisitorCounter_main.c -o build/visitors
 printf '1 0\n1 0\n0 1\n' | build/visitors
-plainstep compare-c examples/counter.english build/VisitorCounter.c
+plainstep compare-c examples/counter/src/counter.english build/VisitorCounter.c
 ```
 
-The displayed count is 0, 1, 2 before the updates. The new count is 1, 2, 1. To run the [checked-in C example](examples/c) with just a C compiler, use the same `cc` command with both source paths under `examples/c/` and choose `-o visitors`. See [the C interface](docs/integration.md#c11) for embedding and trace replay.
+The displayed count is 0, 1, 2 before the updates. The new count is 1, 2, 1. To run the [checked-in C example](examples/counter/output/) with just a C compiler, use the same `cc` command with both source paths under `examples/counter/output/` and choose `-o visitors`. See [the C interface](docs/integration.md#c11) for embedding and trace replay.
 
 ### Prove the generated source agrees with the IR
 
 Compile the buffer as above. Python source validation uses the installed Z3 dependency. For the C proof, install [CBMC](https://github.com/diffblue/cbmc/releases) 6 and make `cbmc` available on `PATH`. This is a separate tool from the C compiler.
 
 ```sh
-plainstep prove-python examples/buffer.english build/OneWordBuffer.py --smt2 build/OneWordBuffer_python.smt2
-plainstep prove-c examples/buffer.english build/OneWordBuffer.c --harness build/OneWordBuffer_proof.c
-plainstep prove-systemc examples/buffer.english build/OneWordBuffer.hpp --smt2 build/OneWordBuffer_systemc.smt2
-plainstep prove examples/buffer.english --strict --challenge \
+plainstep prove-python examples/buffer/src/buffer.english build/OneWordBuffer.py --smt2 build/OneWordBuffer_python.smt2
+plainstep prove-c examples/buffer/src/buffer.english build/OneWordBuffer.c --harness build/OneWordBuffer_proof.c
+plainstep prove-systemc examples/buffer/src/buffer.english build/OneWordBuffer.hpp --smt2 build/OneWordBuffer_systemc.smt2
+plainstep prove examples/buffer/src/buffer.english --strict --challenge \
   --formal-python build/OneWordBuffer.py --formal-c build/OneWordBuffer.c \
   --formal-systemc build/OneWordBuffer.hpp \
   --verilog build/OneWordBuffer.v --clocked --report build/Translations.html
@@ -325,10 +327,10 @@ Each proof concerns one particular translation. Agreement on reset and every leg
 ### Review the English and three independent implementations
 
 ```sh
-plainstep prove examples/buffer.english --strict --challenge \
-  --python examples/implementations/buffer.py \
-  --c examples/implementations/buffer.c \
-  --verilog examples/implementations/buffer.v \
+plainstep prove examples/buffer/src/buffer.english --strict --challenge \
+  --python examples/buffer/src/implementations/buffer.py \
+  --c examples/buffer/src/implementations/buffer.c \
+  --verilog examples/buffer/src/implementations/buffer.v \
   --report build/OneWordBuffer.html \
   --traces build/one-word-buffer \
   --smt2 build/OneWordBuffer.smt2
@@ -341,18 +343,18 @@ For this buffer, fourteen safety requirements hold by induction. All fifteen tri
 The compiler also generates a clocked module. To check its synchronous reset and rising-edge behavior, run
 
 ```sh
-plainstep compare-verilog examples/buffer.english build/OneWordBuffer.v --clocked
-plainstep compare-python examples/buffer.english build/OneWordBuffer.py
-plainstep compare-c examples/buffer.english build/OneWordBuffer.c
+plainstep compare-verilog examples/buffer/src/buffer.english build/OneWordBuffer.v --clocked
+plainstep compare-python examples/buffer/src/buffer.english build/OneWordBuffer.py
+plainstep compare-c examples/buffer/src/buffer.english build/OneWordBuffer.c
 ```
 
 ### Find a missing requirement
 
-The [reading lamp](examples/incomplete.english) has a rule that turns the lamp off when the button is released. Its only obligation says “Whenever the button is pressed, the lamp must be on.”
+The [reading lamp](examples/incomplete/src/incomplete.english) has a rule that turns the lamp off when the button is released. Its only obligation says “Whenever the button is pressed, the lamp must be on.”
 
 ```sh
-plainstep prove examples/incomplete.english --strict
-plainstep challenge examples/incomplete.english
+plainstep prove examples/incomplete/src/incomplete.english --strict
+plainstep challenge examples/incomplete/src/incomplete.english
 ```
 
 The proof passes. The second command finds a gap. With the button released, either lamp value satisfies the written obligation. Add “Whenever the button is released, the lamp must be off.” to make the outcome unique. This tests the precision of the written requirements. Only the reviewer can decide whether the requirements express the right intention.
@@ -360,9 +362,9 @@ The proof passes. The second command finds a gap. With the button released, eith
 ### Inspect a failure
 
 ```sh
-plainstep prove examples/overflow.english --report build/TwoBitCounter.html \
+plainstep prove examples/overflow/src/overflow.english --report build/TwoBitCounter.html \
   --traces build/two-bit-counter
-plainstep run examples/overflow.english build/two-bit-counter/failure.jsonl
+plainstep run examples/overflow/src/overflow.english build/two-bit-counter/failure.jsonl
 ```
 
 Both commands intentionally exit with status 1. Step 0 is the first transition after reset. The fourth transition violates the claim. A proof result of `UNKNOWN` means the search exhausted its bound or a solver query timed out. It establishes neither safety nor a concrete bug.
@@ -371,18 +373,18 @@ Both commands intentionally exit with status 1. Step 0 is the first transition a
 
 | English document | What to inspect |
 | --- | --- |
-| [Visitor counter](examples/counter.english) | Environment assumptions, capacity and simultaneous events. Use `--depth 12` to reach the full room and depart. |
-| [Publication workflow](examples/publication.english) | A software policy with draft, review and publication states. |
-| [Pedestrian crossing](examples/crossing.english) | A finite-state controller, opposite terms and a bounded response. |
-| [One-word buffer](examples/buffer.english) | Backpressure, simultaneous replacement and old versus new data. |
-| [APB master](examples/APB_master.english) | Setup, stalls and back-to-back transfers. [SystemC](examples/systemc/ApbMaster.hpp) · [Verilog](examples/verilog/ApbMaster.v) · [Trace](examples/APB_master.jsonl) |
-| [APB slave](examples/APB_slave.english) | Register decoding, readback and error responses. [SystemC](examples/systemc/ApbSlave.hpp) · [Verilog](examples/verilog/ApbSlave.v) · [Trace](examples/APB_slave.jsonl) |
-| [Dual fetch](examples/dual_fetch.english) | Two reads, partial delivery, redirects and stalls. [Generated Verilog](examples/verilog/DualFetch.v) · [Trace](examples/dual_fetch.jsonl) |
-| [Accumulator CPU](examples/accumulator.english) | Describe instruction effects, stages and branch policy. [Expanded rules](examples/expanded/accumulator.english) · [Generated Verilog](examples/verilog/AccumulatorCpu.v) |
-| [Original three-stage CPU](examples/pipeline.english) | Explicit fetch, decode and execute rules. [Generated Verilog](examples/verilog/TinyPipeline.v) · [Trace](examples/pipeline.jsonl) |
-| [Two parallel lanes](examples/lanes.english) | Two independent 16-bit accumulators update on the same edge. [Generated Verilog](examples/verilog/TwoLanes.v) · [Trace](examples/lanes.jsonl) |
-| [Overflow](examples/overflow.english) | A short, replayable counterexample. |
-| [Reading lamp](examples/incomplete.english) | A correct implementation with an incomplete requirement. |
+| [Visitor counter](examples/counter/src/counter.english) | Environment assumptions, capacity and simultaneous events. Use `--depth 12` to reach the full room and depart. |
+| [Publication workflow](examples/publication/src/publication.english) | A software policy with draft, review and publication states. |
+| [Pedestrian crossing](examples/crossing/src/crossing.english) | A finite-state controller, opposite terms and a bounded response. |
+| [One-word buffer](examples/buffer/src/buffer.english) | Backpressure, simultaneous replacement and old versus new data. |
+| [APB master](examples/apb/src/APB_master.english) | Setup, stalls and back-to-back transfers. [SystemC](examples/apb/output/ApbMaster.hpp) · [Verilog](examples/apb/output/ApbMaster.v) · [Trace](examples/apb/src/APB_master.jsonl) |
+| [APB slave](examples/apb/src/APB_slave.english) | Register decoding, readback and error responses. [SystemC](examples/apb/output/ApbSlave.hpp) · [Verilog](examples/apb/output/ApbSlave.v) · [Trace](examples/apb/src/APB_slave.jsonl) |
+| [Dual fetch](examples/dual_fetch/src/dual_fetch.english) | Two reads, partial delivery, redirects and stalls. [Generated Verilog](examples/dual_fetch/output/DualFetch.v) · [Trace](examples/dual_fetch/src/dual_fetch.jsonl) |
+| [Accumulator CPU](examples/pipeline/src/accumulator.english) | Describe instruction effects, stages and branch policy. [Expanded rules](examples/pipeline/output/accumulator.expanded.english) · [Generated Verilog](examples/pipeline/output/AccumulatorCpu.v) |
+| [Original three-stage CPU](examples/pipeline/src/pipeline.english) | Explicit fetch, decode and execute rules. [Generated Verilog](examples/pipeline/output/TinyPipeline.v) · [Trace](examples/pipeline/src/pipeline.jsonl) |
+| [Two parallel lanes](examples/lanes/src/lanes.english) | Two independent 16-bit accumulators update on the same edge. [Generated Verilog](examples/lanes/output/TwoLanes.v) · [Trace](examples/lanes/src/lanes.jsonl) |
+| [Overflow](examples/overflow/src/overflow.english) | A short, replayable counterexample. |
+| [Reading lamp](examples/incomplete/src/incomplete.english) | A correct implementation with an incomplete requirement. |
 
 Read [Writing controlled English](docs/english.md) for the exact grammar and [Semantics and evidence](docs/semantics.md) for the proof method. [Connecting implementations](docs/integration.md) defines the portable JSON, trace and hardware interfaces. The [compact notation](docs/compact.md) exposes additional bit operations for hardware work.
 
@@ -398,8 +400,9 @@ The compiler accepts the documented [sentence patterns](docs/plainstep.ebnf). A 
 uv sync --extra rtl
 source .venv/bin/activate
 pytest -q
-ruff check plainstep tests examples/apb examples/one_to_four examples/software
-ruff format --check plainstep tests examples/apb examples/one_to_four examples/software
+ruff check plainstep tests examples tools
+ruff format --check plainstep tests examples tools
+python -m tools.example_outputs
 ```
 
 The test suite includes both successful and intentionally broken proofs, input validation, program mutations, C and Python enumeration, Z3 replay and RTL comparisons. C execution tests use a C11 compiler called `cc` and C proof tests use CBMC. [Simulation tests](docs/dv.md) exercise Icarus Verilog, Verilator and SystemC, including fault injection and the connected APB design. Tool-dependent tests report skips when their tools are unavailable.

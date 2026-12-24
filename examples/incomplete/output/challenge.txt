@@ -1,0 +1,4 @@
+GAP — Two transitions satisfy the written checks at step 0.
+Step 0. “the button is pressed” = false
+The output “the lamp is on” could be true instead of false.
+This alternative passes the local claims. Future steps were not checked.

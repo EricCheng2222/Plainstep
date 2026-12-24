@@ -129,11 +129,11 @@ def test_width_order_and_precedence():
 )
 def test_exact_input_shape(bad):
     with pytest.raises(SpecError):
-        Machine(load("examples/compact/overflow.pspec")).step(bad)
+        Machine(load("examples/overflow/src/overflow.pspec")).step(bad)
 
 
 def test_rejected_assumption_does_not_advance():
-    machine = Machine(load("examples/compact/counter.pspec"))
+    machine = Machine(load("examples/counter/src/counter.pspec"))
     with pytest.raises(SpecError, match="One event"):
         machine.step({"arrive": True, "depart": True})
     assert machine.state == {"count": 0}
@@ -157,12 +157,12 @@ def test_rejected_assumption_does_not_advance():
 )
 def test_trace_rejects_malformed_or_incorrect_observations(line):
     with pytest.raises(SpecError):
-        list(replay(load("examples/compact/overflow.pspec"), [line]))
+        list(replay(load("examples/overflow/src/overflow.pspec"), [line]))
 
 
 def test_trace_roundtrip_and_replacement():
-    model = load("examples/compact/buffer.pspec")
-    with open("examples/compact/buffer.jsonl") as stream:
+    model = load("examples/buffer/src/buffer.pspec")
+    with open("examples/buffer/src/compact.jsonl") as stream:
         frames = list(replay(model, stream))
     assert frames[2].outputs["payload"] == 42
     assert frames[2].next["saved"] == 91

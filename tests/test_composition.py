@@ -16,9 +16,9 @@ from plainstep.proof import prove
 from plainstep.prove_systemc import prove_systemc
 from plainstep.runtime import Machine
 
-EXAMPLES = Path("examples")
-APB = EXAMPLES / "APB_system.english"
-FOUR = EXAMPLES / "four_buffers.english"
+APB = Path("examples/apb/src/APB_system.english")
+FOUR = Path("examples/buffer/src/four_buffers.english")
+FETCH = Path("examples/dual_fetch/src/dual_fetch.english")
 
 DRIVER = """This specification describes a driver.
 The system observes whether the button is pressed or released.
@@ -63,7 +63,7 @@ def lighting(tmp_path):
     "path,modules,states,checks",
     [
         (APB, ["ApbMaster", "ApbSlave", "ApbSubsystem"], 6, 35),
-        (EXAMPLES / "two_buffers.english", ["OneWordBuffer", "TwoStageBuffer"], 4, 29),
+        (FOUR.with_name("two_buffers.english"), ["OneWordBuffer", "TwoStageBuffer"], 4, 29),
         (FOUR, ["OneWordBuffer", "TwoStageBuffer", "FourStageBuffer"], 8, 59),
     ],
 )
@@ -277,7 +277,7 @@ def test_reject_symlink_outside_tree(tmp_path):
 
 def test_bundles_match_by_name_and_check_every_direction(tmp_path):
     for stem in ("master", "slave"):
-        shutil.copy(EXAMPLES / f"APB_{stem}.english", tmp_path)
+        shutil.copy(APB.parent / f"APB_{stem}.english", tmp_path)
     source = APB.read_text()
 
     def compile_apb():
@@ -336,7 +336,7 @@ def test_bundles_match_by_name_and_check_every_direction(tmp_path):
 )
 def test_clock_and_connectivity_errors(old, new, error):
     with pytest.raises(SpecError, match=error):
-        compile_text(APB.read_text().replace(old, new), base_dir=EXAMPLES)
+        compile_text(APB.read_text().replace(old, new), base_dir=APB.parent)
 
 
 @pytest.mark.parametrize(
@@ -536,7 +536,7 @@ def test_check_and_build_fail_early_on_contradictory_environment(lighting):
 
 def test_existing_ambiguous_and_broken_examples_are_caught_early(capsys):
     for example, reason in (("incomplete", "GAP"), ("overflow", "REFUTED")):
-        assert main(["check", f"examples/{example}.english"]) == 1
+        assert main(["check", f"examples/{example}/src/{example}.english"]) == 1
         assert reason in capsys.readouterr().out
 
 
@@ -620,17 +620,17 @@ def test_real_apb_system_simulation(tmp_path, simulator):
 
 def test_checked_expansion_artifact():
     assert (
-        expand(APB.read_text(), base_dir=EXAMPLES)
-        == (EXAMPLES / "expanded/APB_system.english").read_text()
+        expand(APB.read_text(), base_dir=APB.parent)
+        == Path("examples/apb/output/APB_system.expanded.english").read_text()
     )
 
 
 def test_high_level_specs_can_also_declare_interfaces():
-    source = (EXAMPLES / "dual_fetch.english").read_text()
+    source = FETCH.read_text()
     doc = compile_document(
         source
         + "The redirect interface carries whether a redirect is active and the target address.",
-        base_dir=EXAMPLES,
+        base_dir=FETCH.parent,
     )
     assert doc.model.interfaces["redirect"] == ("redirect_is_active", "target_address")
     assert compile_text(doc.expanded).interfaces == doc.model.interfaces
@@ -663,7 +663,7 @@ Expose the control register of the bus.
 Expose the scratch register of the bus.
 Whenever the response is an error, the scratch register must equal the scratch register.
 """
-    doc = compile_document(spec, base_dir=EXAMPLES)
+    doc = compile_document(spec, base_dir=APB.parent)
     model = doc.model
     assert set(model.interfaces) == {"request", "wait_control"}
     assert model.interfaces == compile_text(doc.expanded).interfaces
@@ -672,7 +672,7 @@ Whenever the response is an error, the scratch register must equal the scratch r
     assert len(doc.dependencies) == 3
     assert challenge(model).status == "unique"
     with pytest.raises(SpecError, match="is private"):
-        compile_text(spec + "Expose the controller phase of the bus.", base_dir=EXAMPLES)
+        compile_text(spec + "Expose the controller phase of the bus.", base_dir=APB.parent)
 
 
 def test_component_names_and_filenames_have_different_matching_rules(lighting, tmp_path):
@@ -687,7 +687,7 @@ def test_component_names_and_filenames_have_different_matching_rules(lighting, t
 def test_reject_mismatched_whether_and_malformed_pin_quotes(lighting, tmp_path):
     with pytest.raises(SpecError, match="Boolean port"):
         compile_text(
-            (EXAMPLES / "APB_master.english")
+            (APB.parent / "APB_master.english")
             .read_text()
             .replace("PWRITE, PADDR", "PWRITE, whether PADDR")
         )
@@ -696,7 +696,7 @@ def test_reject_mismatched_whether_and_malformed_pin_quotes(lighting, tmp_path):
             APB.read_text().replace(
                 "Expose the control register", "Expose whether the control register"
             ),
-            base_dir=EXAMPLES,
+            base_dir=APB.parent,
         )
     with pytest.raises(SpecError, match="matching double quotes"):
         compile_text(LINK.replace('"the room is bright"', '"the room is bright'), base_dir=tmp_path)
@@ -705,7 +705,7 @@ def test_reject_mismatched_whether_and_malformed_pin_quotes(lighting, tmp_path):
 def test_certified_preferences_follow_a_child_across_a_wire(tmp_path):
     from plainstep.challenge import challenge_document
 
-    shutil.copy(EXAMPLES / "synthesis/issue.english", tmp_path)
+    shutil.copy(Path("examples/issue/src/issue.english"), tmp_path)
     write(
         tmp_path / "monitor.english",
         """This specification describes an issue monitor.
@@ -767,5 +767,5 @@ def test_register_invariant_and_environment_boundary(lighting, tmp_path):
     with pytest.raises(SpecError, match="only public inputs"):
         compile_text(LINK + "Assume that the room is dark.", base_dir=tmp_path)
     source = APB.read_text() + "\nAt all times, the control register must not exceed 4294967295.\n"
-    doc = compile_document(source, base_dir=EXAMPLES)
+    doc = compile_document(source, base_dir=APB.parent)
     assert challenge(doc.model).status == "unique"

@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from examples.one_to_four.check_equivalence import decoder, equivalent
-from examples.one_to_four.vectors import apb_vectors, pulse_vectors
+from examples.apb.src.check_equivalence import decoder, equivalent
+from examples.apb.src.vectors import apb_vectors
+from examples.fanout.src.vectors import pulse_vectors
 from plainstep import SpecError, compile_document, compile_text, load
 from plainstep.cli import main
 from plainstep.codegen import emit
@@ -16,17 +17,18 @@ from plainstep.proof import prove
 from plainstep.prove_connections import prove_connections
 from plainstep.runtime import Machine, replay
 
-EXAMPLES = Path("examples")
-MINIMAL = (EXAMPLES / "APB_minimal.english").read_text()
+APB = Path("examples/apb/src")
+OUTPUT = APB.parent / "output"
+MINIMAL = (APB / "APB_minimal.english").read_text()
 
 
 def compile_example(source):
-    return compile_document(source, base_dir=EXAMPLES)
+    return compile_document(source, base_dir=APB)
 
 
 def test_architectural_paragraph_and_closed_expansion(tmp_path):
     doc = compile_example(MINIMAL)
-    assert {str(k) for k in doc.dependency_hashes(EXAMPLES / "APB_minimal.english")} == {
+    assert {str(k) for k in doc.dependency_hashes(APB / "APB_minimal.english")} == {
         "APB_master.english",
         "APB_slave.english",
         "patterns/APB_interconnect.english",
@@ -37,7 +39,7 @@ def test_architectural_paragraph_and_closed_expansion(tmp_path):
     assert len(doc.model.connection_checks[0].claims) == 42
     assert "through an APB interconnect" not in doc.expanded
     assert 'Include "' not in doc.expanded and "{" not in doc.expanded
-    assert doc.expanded == (EXAMPLES / "expanded/APB_minimal.english").read_text()
+    assert doc.expanded == (OUTPUT / "APB_minimal.expanded.english").read_text()
     assert doc.expanded == compile_example(MINIMAL).expanded
     closed = compile_document(doc.expanded)
     assert not closed.dependencies and closed.expanded == doc.expanded
@@ -51,18 +53,18 @@ def test_architectural_paragraph_and_closed_expansion(tmp_path):
 @pytest.mark.parametrize("mixed", [False, True])
 def test_equal_to_hand_wiring_for_every_state_and_input(mixed, tmp_path):
     name = "APB_mixed" if mixed else "APB_four"
-    design = load(EXAMPLES / f"{name}.english")
-    wired = load(EXAMPLES / f"{name}_wired.english")
+    design = load(APB / f"{name}.english")
+    wired = load(APB / f"{name}_wired.english")
     assert equivalent(decoder(design), decoder(wired)) == 14
     path = tmp_path / "equivalence.smt2"
     assert equivalent(design, wired, path) == (54 if mixed else 64)
     if shutil.which("z3"):
         assert subprocess.check_output(["z3", path], text=True).strip() == "unsat"
     assert (
-        compile_example((EXAMPLES / f"{name}.english").read_text()).expanded
-        == (EXAMPLES / f"expanded/{name}.english").read_text()
+        compile_example((APB / f"{name}.english").read_text()).expanded
+        == (OUTPUT / f"{name}.expanded.english").read_text()
     )
-    trace = (EXAMPLES / f"{name}.jsonl").read_text().splitlines()
+    trace = (APB / f"{name}.jsonl").read_text().splitlines()
     assert list(map(json.loads, trace)) == apb_vectors(mixed)
     for model in (design, wired):
         proof = prove(model)
@@ -73,11 +75,11 @@ def test_equal_to_hand_wiring_for_every_state_and_input(mixed, tmp_path):
         assert {hit for frame in frames for hit in frame.hits} == {g.label for g in model.goals}
     for language in ("verilog", "systemc"):
         (file,) = emit(design, tmp_path, target=language)
-        assert file.read_bytes() == (EXAMPLES / language / file.name).read_bytes()
+        assert file.read_bytes() == (OUTPUT / file.name).read_bytes()
 
 
 def test_one_output_drives_four_receivers(tmp_path):
-    path = EXAMPLES / "one_to_four/broadcast/fanout.english"
+    path = Path("examples/fanout/src/fanout.english")
     model = load(path)
     assert {src for src, _, _ in model.connections()} == {"source.pulse_arrives"}
     assert len(list(model.connections())) == 4
@@ -86,7 +88,7 @@ def test_one_output_drives_four_receivers(tmp_path):
     assert all(not f.failures for f in replay(model, lines))
     for language in ("verilog", "systemc"):
         (file,) = emit(model, tmp_path, target=language)
-        assert file.read_bytes() == (EXAMPLES / language / file.name).read_bytes()
+        assert file.read_bytes() == (path.parent.parent / "output" / file.name).read_bytes()
 
 
 def routed(names, ranges):
@@ -217,7 +219,7 @@ def test_independent_checker_rejects_crossed_wires_and_wrong_offsets(old, new, d
 
 
 def test_verified_manifest_and_review_include_project_rules_and_boundaries(tmp_path):
-    source = str(EXAMPLES / "APB_minimal.english")
+    source = str(APB / "APB_minimal.english")
     assert (
         main(
             [

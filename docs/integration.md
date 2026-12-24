@@ -2,7 +2,7 @@
 
 ## Shared vocabulary
 
-Compile a document with `plainstep compile examples/buffer.english -o build`. The default emits all targets. Select one with `--target c`, `--target python`, `--target systemc`, `--target verilog` or `--target json`. The compiler uses the same typed model for all targets. A leading article is removed from English names. Words are joined into PascalCase for the system and lowercase with underscores for signals. The model's `phrases` dictionary maps symbols back to their original terms. Collisions are errors.
+Compile a document with `plainstep compile examples/buffer/src/buffer.english -o build`. The default emits all targets. Select one with `--target c`, `--target python`, `--target systemc`, `--target verilog` or `--target json`. The compiler uses the same typed model for all targets. A leading article is removed from English names. Words are joined into PascalCase for the system and lowercase with underscores for signals. The model's `phrases` dictionary maps symbols back to their original terms. Collisions are errors.
 
 | English | Symbol | Verilog step port |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Run `plainstep explain FILE` to see the mapping for your document.
 
 ## Hierarchical compilation
 
-[Define the connections in English](composition.md) and run `plainstep tree examples/APB_system.english --wires`. A [Verilog file](../examples/verilog/ApbSubsystem.v) or [SystemC header](../examples/systemc/ApbSubsystem.hpp) contains the entire dependency hierarchy in child-first order. Instantiate its top module `ps_ApbSubsystem`. The file already contains both child definitions.
+[Define the connections in English](composition.md) and run `plainstep tree examples/apb/src/APB_system.english --wires`. A [Verilog file](../examples/apb/output/ApbSubsystem.v) or [SystemC header](../examples/apb/output/ApbSubsystem.hpp) contains the entire dependency hierarchy in child-first order. Instantiate its top module `ps_ApbSubsystem`. The file already contains both child definitions.
 
 The Python and C step interfaces use one closed model. Its state names include the instance path, such as `controller_phase`. The public ports follow the `Expose` sentences. A public register tap reports the pre-edge value. After the step, inspect `peripheral_control_register` in the returned state for the new value. JSON records direct instance bindings and one entry per distinct component alongside the typed equations.
 
@@ -28,7 +28,7 @@ from pathlib import Path
 from plainstep import compile_document
 from plainstep.runtime import Machine
 
-source = Path("examples/synthesis/arbiter.english").read_text()
+source = Path("examples/arbiter/src/arbiter.english").read_text()
 document = compile_document(source, include_certificate=True)
 print(document.synthesis)       # Search and proof summary
 print(document.expanded)        # Standalone deterministic English
@@ -56,7 +56,7 @@ A device or program can also supply observed outputs, state before the step and 
 {"inputs":{"sender_is_offering_a_word":true,"receiver_is_ready":false,"incoming_word":42},"outputs":{"sender_can_proceed":true,"word_is_available":false,"outgoing_word":0},"next":{"buffer_is_full":true,"stored_word":42}}
 ```
 
-Run `plainstep run examples/buffer.english examples/buffer.jsonl` or pipe the records into `plainstep run examples/buffer.english -`. Each optional map that you include must be complete. The simulator returns JSON Lines including the zero-based `step`, `state`, `inputs`, `outputs`, `next`, `hits`, `failures` and `pending`. The latter three record satisfied goals, failed claims and earliest outstanding deadlines. If supplied on replay, those fields must also agree. Unexpected keys, duplicate JSON keys, wrong types, invalid enum names and assumption violations are errors.
+Run `plainstep run examples/buffer/src/buffer.english examples/buffer/src/buffer.jsonl` or pipe the records into `plainstep run examples/buffer/src/buffer.english -`. Each optional map that you include must be complete. The simulator returns JSON Lines including the zero-based `step`, `state`, `inputs`, `outputs`, `next`, `hits`, `failures` and `pending`. The latter three record satisfied goals, failed claims and earliest outstanding deadlines. If supplied on replay, those fields must also agree. Unexpected keys, duplicate JSON keys, wrong types, invalid enum names and assumption violations are errors.
 
 Use JSON booleans for facts, nonnegative integers for unsigned words and symbolic strings for choices. Preserve integer precision for wide values. A passing trace only covers the sampled execution. This interface does not require the implementation to expose its internal state if you only compare outputs.
 
@@ -68,7 +68,7 @@ Use JSON booleans for facts, nonnegative integers for unsigned words and symboli
 from plainstep import load
 from plainstep.runtime import Machine
 
-spec = load("examples/buffer.english")
+spec = load("examples/buffer/src/buffer.english")
 machine = Machine(spec)
 frame = machine.step({
     "sender_is_offering_a_word": True,
@@ -80,10 +80,10 @@ assert frame.next["stored_word"] == 42
 assert not frame.failures
 ```
 
-A [handwritten adapter](../examples/implementations/buffer.py) demonstrates the same calling convention. A wrapper may marshal dictionaries to another runtime or existing software. `compare-python` executes the adapter in the compiler process. Only use trusted code.
+A [handwritten adapter](../examples/buffer/src/implementations/buffer.py) demonstrates the same calling convention. A wrapper may marshal dictionaries to another runtime or existing software. `compare-python` executes the adapter in the compiler process. Only use trusted code.
 
 ```sh
-plainstep compare-python examples/buffer.english examples/implementations/buffer.py
+plainstep compare-python examples/buffer/src/buffer.english examples/buffer/src/implementations/buffer.py
 ```
 
 The checker calls `initial` and compares the returned values of `step` over all typed state/input pairs satisfying the assumptions, including unreachable states. This is exhaustive finite testing under the contract that the function is pure, deterministic, total, and has no hidden state. It cannot establish these conditions or verify arbitrary Python semantics. There is a default limit of one million raw state/input pairs before filtering. Increase `--limit` explicitly if affordable. Larger domains return `UNKNOWN` without sampling.
@@ -91,11 +91,11 @@ The checker calls `initial` and compares the returned values of `step` over all 
 ## C11
 
 ```sh
-plainstep compile examples/buffer.english --target c -o build
+plainstep compile examples/buffer/src/buffer.english --target c -o build
 cc -std=c11 -O2 -Wall -Wextra build/OneWordBuffer.c build/OneWordBuffer_main.c -o build/buffer
 printf '1 0 42\n1 0 91\n1 1 91\n0 1 0\n' | build/buffer > build/c-trace.jsonl
-plainstep run examples/buffer.english build/c-trace.jsonl
-plainstep compare-c examples/buffer.english build/OneWordBuffer.c
+plainstep run examples/buffer/src/buffer.english build/c-trace.jsonl
+plainstep compare-c examples/buffer/src/buffer.english build/OneWordBuffer.c
 ```
 
 The generated header and implementation can be used in another program with no Python dependency. The separate `_main.c` file is an optional command-line runner. It reads one line per step, with whitespace-separated unsigned decimal values in declaration order. Use 0 or 1 for a fact and the zero-based declaration index for a choice. For this buffer the order is offer, accept, incoming word. For zero inputs send a blank line per step. The runner emits JSON Lines containing inputs, old-state outputs and next state. A malformed row or a violated assumption stops the runner with status 2. Replay the JSON Lines in Plainstep to check the requirements, including temporal conditions.
@@ -122,18 +122,18 @@ State and inputs are passed by value. The next-state destination can be the same
 
 Facts use `bool`. Choice constants use the prefix `ps_<Name>_choice_`. Choices and unsigned words up to 64 bits use `uint64_t`. Wider values use a `ps_<Name>_Word` with eight 32-bit unsigned limbs, least significant first. Set unused high bits to zero. Arithmetic wraps after each operation at its declared width. The target needs a C11 implementation with exact 32-bit and 64-bit unsigned integer types.
 
-The [handwritten C buffer](../examples/implementations/buffer.c) demonstrates the same interface. `compare-c` compiles a trusted, self-contained C source file against a fresh header in a temporary directory and runs a separate enumeration program. Use `--cc clang` or another C compiler executable if needed. Leave standard output to the checker. The adapter must accept legal pairs and reject pairs excluded by assumptions. The same one-million-pair default and `--limit` option apply as for Python. This is exhaustive testing of the compiled binary under an explicit, deterministic state contract. It cannot rule out undefined behavior, hidden state, or differences between compilers. Only execute trusted C code.
+The [handwritten C buffer](../examples/buffer/src/implementations/buffer.c) demonstrates the same interface. `compare-c` compiles a trusted, self-contained C source file against a fresh header in a temporary directory and runs a separate enumeration program. Use `--cc clang` or another C compiler executable if needed. Leave standard output to the checker. The adapter must accept legal pairs and reject pairs excluded by assumptions. The same one-million-pair default and `--limit` option apply as for Python. This is exhaustive testing of the compiled binary under an explicit, deterministic state contract. It cannot rule out undefined behavior, hidden state, or differences between compilers. Only execute trusted C code.
 
 ## SystemC
 
 ```sh
-plainstep compile examples/APB_slave.english --target systemc --verified -o build
-plainstep prove-systemc examples/APB_slave.english build/ApbSlave.hpp
-plainstep dv examples/APB_slave.english --trace examples/APB_slave.jsonl \
+plainstep compile examples/apb/src/APB_slave.english --target systemc --verified -o build
+plainstep prove-systemc examples/apb/src/APB_slave.english build/ApbSlave.hpp
+plainstep dv examples/apb/src/APB_slave.english --trace examples/apb/src/APB_slave.jsonl \
   --systemc build/ApbSlave.hpp --run systemc --waves
 ```
 
-Include [`ApbSlave.hpp`](../examples/systemc/ApbSlave.hpp) in a C++17 simulation and instantiate `ps_ApbSlave slave("slave")`. Bind each port to a signal, including the exposed state outputs. See the [complete wired example](../examples/apb/pair_tb.cpp). A stateless module has no clock or reset.
+Include [`ApbSlave.hpp`](../examples/apb/output/ApbSlave.hpp) in a C++17 simulation and instantiate `ps_ApbSlave slave("slave")`. Bind each port to a signal, including the exposed state outputs. See the [complete wired example](../examples/apb/src/pair_tb.cpp). A stateless module has no clock or reset.
 
 | Port | Type and meaning |
 | --- | --- |
@@ -160,11 +160,11 @@ See [source proof scope](semantics.md#systemc) and [simulator setup](dv.md). The
 The wrapper uses synchronous active-high reset on the rising edge. Assert `rst` for a rising edge before the first normal step. Observe the combinational outputs before committing the next state. Deassert reset for normal operation. A stateless wrapper has no clock or reset. The compiler generates implementation logic without verification monitors. Assumptions remain the environment's responsibility.
 
 ```sh
-plainstep compare-verilog examples/buffer.english examples/implementations/buffer.v
-plainstep compare-verilog examples/buffer.english build/OneWordBuffer.v --clocked
+plainstep compare-verilog examples/buffer/src/buffer.english examples/buffer/src/implementations/buffer.v
+plainstep compare-verilog examples/buffer/src/buffer.english build/OneWordBuffer.v --clocked
 ```
 
-The [handwritten step module](../examples/implementations/buffer.v) illustrates the first interface. To connect existing RTL, provide a self-contained Verilog file with a top-level adapter matching one of these interfaces. The comparison lowers the design with Yosys, checks the port types and supported netlist cells, binds SMT functions to the spec inputs and state, and asks Z3 whether any output or next-state bit can differ.
+The [handwritten step module](../examples/buffer/src/implementations/buffer.v) illustrates the first interface. To connect existing RTL, provide a self-contained Verilog file with a top-level adapter matching one of these interfaces. The comparison lowers the design with Yosys, checks the port types and supported netlist cells, binds SMT functions to the spec inputs and state, and asks Z3 whether any output or next-state bit can differ.
 
 The default check proves combinational equality for every legal state and input. With `--clocked`, every register bit must be exposed once through the `s_` ports and use the rising edge of `clk`. The checker additionally requires that a reset edge establishes the specified initial state from arbitrary register and input bits, even unused encodings. Normal edges are checked under the declared types and assumptions. No pre-reset output guarantee is made. The check is about the synthesized two-valued transition relation. A concrete difference may start in an unreachable state.
 

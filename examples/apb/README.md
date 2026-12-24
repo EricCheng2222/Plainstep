@@ -1,8 +1,8 @@
 # APB master and slave
 
-To connect one master to several devices, see [one-to-four routing and broadcast](../one_to_four/README.md). The [minimal source](../APB_minimal.english) uses a project-defined English connection pattern.
+To connect one master to several devices, see [address routing](interconnect.md) and [broadcast](../fanout/). The [minimal source](src/APB_minimal.english) uses a project-defined English connection pattern.
 
-Read [APB_master.english](../APB_master.english) and [APB_slave.english](../APB_slave.english) side by side. They use the ordinary Plainstep grammar. The master manages one outstanding request. The slave implements a pair of 32-bit registers and can insert wait cycles. [Inspect the first write and read in the timing chart](https://ericcheng2222.github.io/Plainstep/slides/apb-review.html#timing).
+Read [APB_master.english](src/APB_master.english) and [APB_slave.english](src/APB_slave.english) side by side. They use the ordinary Plainstep grammar. The master manages one outstanding request. The slave implements a pair of 32-bit registers and can insert wait cycles. [Inspect the first write and read in the timing chart](https://ericcheng2222.github.io/Plainstep/slides/apb-review.html#timing).
 
 ```text
                        PSEL, PENABLE, PWRITE
@@ -14,14 +14,14 @@ Requester --> Master --------------------------> Slave <-- peripheral ready
 
 ## Compile the connection from English
 
-[APB_system.english](../APB_system.english) names both components, shares a clock and reset, connects the two APB interfaces and exposes requests, responses, peripheral readiness and register values. Read [every wire](../expanded/APB_system.english) or jump to the generated [Verilog](../verilog/ApbSubsystem.v) and [SystemC](../systemc/ApbSubsystem.hpp).
+[APB_system.english](src/APB_system.english) names both components, shares a clock and reset, connects the two APB interfaces and exposes requests, responses, peripheral readiness and register values. Read [every wire](output/APB_system.expanded.english) or jump to the generated [Verilog](output/ApbSubsystem.v) and [SystemC](output/ApbSubsystem.hpp).
 
 ```sh
-spec=examples/APB_system.english
+spec=examples/apb/src/APB_system.english
 uv run plainstep tree "$spec" --wires
 uv run plainstep check "$spec" --strict
 uv run --extra rtl plainstep compile "$spec" --target verilog --verified --challenge -o build/subsystem
-uv run plainstep dv "$spec" --trace examples/APB_system.jsonl --strict --run icarus --waves
+uv run plainstep dv "$spec" --trace examples/apb/src/APB_system.jsonl --strict --run icarus --waves
 ```
 
 The linked model checks 30 child requirements, two register taps and three system requirements. The directed trace reaches all 32 triggers and scenarios. A completed write at step 4 first appears on the control register tap at step 5. The state updates on the intervening edge.
@@ -31,10 +31,10 @@ The linked model checks 30 child requirements, two register taps and three syste
 From the repository root, install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Icarus Verilog, then run
 
 ```sh
-uv run python -m examples.apb.run --waves
+uv run python -m examples.apb.src.run --waves
 ```
 
-The [runner](run.py) regenerates both DUTs and the passive monitors, checks the connection at the IR level, drives a connected simulation and leaves the results in `build/apb/`. The first line reports 18 symbolic checks plus reset and 20 comparisons with the compiled subsystem. The final simulation summary should read
+The [runner](src/run.py) regenerates both DUTs and the passive monitors, checks the connection at the IR level, drives a connected simulation and leaves the results in `build/apb/`. The first line reports 18 symbolic checks plus reset and 20 comparisons with the compiled subsystem. The final simulation summary should read
 
 ```text
 icarus  APB PASS 29 cycles, 10 transfers, 7 waits, 2 errors
@@ -45,7 +45,7 @@ Use `--run systemc`, `--run verilator` or `--run all` with the [corresponding to
 ### Stress the connected pair
 
 ```sh
-uv run python -m examples.apb.run --run all --extra-transfers 1000 --seed 42 \
+uv run python -m examples.apb.src.run --run all --extra-transfers 1000 --seed 42 \
   -o build/apb-stress
 ```
 
@@ -55,8 +55,8 @@ Keep `apb.plan.json` for a readable list of transactions, `apb.vec` for exact co
 
 | Block | Source | Verilog | SystemC | Pin-level stimulus and expected values |
 | --- | --- | --- | --- | --- |
-| Master | [English](../APB_master.english) | [ApbMaster.v](../verilog/ApbMaster.v) | [ApbMaster.hpp](../systemc/ApbMaster.hpp) | [JSONL](../APB_master.jsonl) |
-| Slave | [English](../APB_slave.english) | [ApbSlave.v](../verilog/ApbSlave.v) | [ApbSlave.hpp](../systemc/ApbSlave.hpp) | [JSONL](../APB_slave.jsonl) |
+| Master | [English](src/APB_master.english) | [ApbMaster.v](output/ApbMaster.v) | [ApbMaster.hpp](output/ApbMaster.hpp) | [JSONL](src/APB_master.jsonl) |
+| Slave | [English](src/APB_slave.english) | [ApbSlave.v](output/ApbSlave.v) | [ApbSlave.hpp](output/ApbSlave.hpp) | [JSONL](src/APB_slave.jsonl) |
 
 ## The example's contract
 
@@ -77,7 +77,7 @@ Use `PCLK` as `clk`. The Plainstep wrappers expect a synchronous active-high `rs
 
 ## What to look for in the waveform
 
-The [transaction model](transactions.py) produces expected values using a two-entry Python dictionary. It imports neither Plainstep nor generated code. The [SystemVerilog](pair_tb.sv) and [SystemC](pair_tb.cpp) benches drive only the request and peripheral availability. The two DUTs drive the bus. The benches compare every bus and response field before the rising edge and the two stored registers after the edge.
+The [transaction model](src/transactions.py) produces expected values using a two-entry Python dictionary. It imports neither Plainstep nor generated code. The [SystemVerilog](src/pair_tb.sv) and [SystemC](src/pair_tb.cpp) benches drive only the request and peripheral availability. The two DUTs drive the bus. The benches compare every bus and response field before the rising edge and the two stored registers after the edge.
 
 | Steps after reset | Event | Expected observation |
 | --- | --- | --- |
@@ -91,23 +91,23 @@ The [transaction model](transactions.py) produces expected values using a two-en
 ## Check proof and simulation separately
 
 ```sh
-uv run python -m examples.apb.check_link
-uv run plainstep prove examples/APB_master.english --strict --challenge
-uv run plainstep prove examples/APB_slave.english --strict --challenge
-uv run --extra rtl plainstep compile examples/APB_master.english \
+uv run python -m examples.apb.src.check_link
+uv run plainstep prove examples/apb/src/APB_master.english --strict --challenge
+uv run plainstep prove examples/apb/src/APB_slave.english --strict --challenge
+uv run --extra rtl plainstep compile examples/apb/src/APB_master.english \
   --target verilog --verified --challenge -o build/checked
-uv run plainstep compile examples/APB_slave.english \
+uv run plainstep compile examples/apb/src/APB_slave.english \
   --target systemc --verified --challenge -o build/checked
 ```
 
-The two individual proofs check 21 master requirements and 9 slave requirements. [The link checker](check_link.py) composes their IR equations without assuming those claims. It checks the initial state, rejects a feedback dependency on a return pin, and asks Z3 for a disagreement with a separately written transition relation for any legal phase, saved payload, register contents, new command and peripheral readiness. This covers response timing, payload stability, register updates, error handling and immediate replacement on completion. Replay `z3 build/apb/apb_link.smt2` after running the connected example. The expected answer is `unsat`.
+The two individual proofs check 21 master requirements and 9 slave requirements. [The link checker](src/check_link.py) composes their IR equations without assuming those claims. It checks the initial state, rejects a feedback dependency on a return pin, and asks Z3 for a disagreement with a separately written transition relation for any legal phase, saved payload, register contents, new command and peripheral readiness. This covers response timing, payload stability, register updates, error handling and immediate replacement on completion. Replay `z3 build/apb/apb_link.smt2` after running the connected example. The expected answer is `unsat`.
 
 The checker also compares the independently wired pair with the compiled subsystem across eight internal pins, six public outputs and six next-state values. Source and RTL validation use the per-target verified builds. Simulation exercises actual compiled connections for the listed transactions. None of these checks certifies full AMBA compliance, physical timing or eventual completion under unlimited stalls.
 
 To run a single DUT against the independently predicted pins, use
 
 ```sh
-uv run plainstep dv examples/APB_slave.english --trace examples/APB_slave.jsonl \
+uv run plainstep dv examples/apb/src/APB_slave.english --trace examples/apb/src/APB_slave.jsonl \
   --strict --run icarus --waves
 ```
 

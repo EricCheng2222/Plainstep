@@ -12,7 +12,7 @@ from plainstep.codegen import Verilog
 from plainstep.runtime import Machine
 from plainstep.symbolic import unroll
 
-DISPATCH = Path("examples/synthesis/dispatch.english").read_text()
+DISPATCH = Path("examples/dispatch/src/dispatch.english").read_text()
 MEMBERS = ("parser", "renderer", "indexer")
 REQUESTS = list(product((False, True), repeat=3))
 
@@ -27,7 +27,7 @@ def run(machine, requests):
 
 def test_two_slots_schedule_every_pattern_of_arrivals_and_cancellations():
     m = compile_text(DISPATCH)
-    assert Verilog(m).source() == Path("examples/verilog/ParallelDispatcher.v").read_text()
+    assert Verilog(m).source() == Path("examples/dispatch/output/ParallelDispatcher.v").read_text()
     assert [s.type.width for s in m.states] == [1]
     for history in product(REQUESTS, repeat=3):
         machine = Machine(m)
@@ -99,8 +99,8 @@ def test_group_mistakes_produce_specific_diagnostics(old, new, error):
 @pytest.mark.parametrize("start", [0, 1], ids=["reset", "any-predecessor"])
 def test_every_worker_gets_two_of_three_turns_only_with_the_stronger_contract(name, equal, start):
     # Use the implementation equations alone, without assuming its author checks.
-    m = compile_text(Path(f"examples/synthesis/{name}.english").read_text())
-    assert Verilog(m).source() == Path(f"examples/verilog/{m.name}.v").read_text()
+    m = compile_text(Path(f"examples/{name}/src/{name}.english").read_text())
+    assert Verilog(m).source() == Path(f"examples/{name}/output/{m.name}.v").read_text()
     # Every reachable window either starts at reset or has a predecessor.
     # Without either condition the two waiting bits could both start set.
     frames = [unroll(m, i, reset=(start == i == 0)) for i in range(3 + start)]

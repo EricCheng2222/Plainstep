@@ -50,7 +50,7 @@ cover "one-bit enum" when which is first.
 
 @pytest.mark.parametrize("name", ["buffer", "crossing", "counter", "meter", "overflow"])
 def test_emitted_files_roundtrip(name, tmp_path):
-    model = load(f"examples/compact/{name}.pspec")
+    model = load(f"examples/{name}/src/{name}.pspec")
     py, v, ir = emit(model, tmp_path)
     assert json.loads(ir.read_text()) == json.loads(json.dumps(model.to_dict()))
     assert f"module ps_{model.name}_step(" in v.read_text()
@@ -58,8 +58,8 @@ def test_emitted_files_roundtrip(name, tmp_path):
 
 
 def test_python_handwritten_and_failures(tmp_path):
-    m = load("examples/buffer.english")
-    original = Path("examples/implementations/buffer.py")
+    m = load("examples/buffer/src/buffer.english")
+    original = Path("examples/buffer/src/implementations/buffer.py")
     assert compare_python(m, original).status == "exhaustive"
     assert compare_python(m, original, limit=32).status == "unknown"
     mutated = tmp_path / "mutated.py"
@@ -72,7 +72,7 @@ def test_python_handwritten_and_failures(tmp_path):
 
 
 def test_generated_python_validates_contract(tmp_path):
-    model = load("examples/compact/counter.pspec")
+    model = load("examples/counter/src/counter.pspec")
     py = runpy.run_path(str(emit(model, tmp_path)[0]))
     with pytest.raises(ValueError, match="assumption"):
         py["step"](py["initial"](), {"arrive": True, "depart": True})
@@ -89,9 +89,8 @@ def test_all_bit_operations(tmp_path):
 
 
 @rtl
-@pytest.mark.parametrize("path", sorted(Path("examples/synthesis").glob("*.english")))
-def test_synthesized_verilog_matches_ir(path, tmp_path):
-    model = load(path)
+def test_synthesized_verilog_matches_ir(synthesis_spec, tmp_path):
+    model = load(synthesis_spec)
     rtl_file = emit(model, tmp_path, target="verilog")[0]
     assert compare_verilog(model, rtl_file, clocked=bool(model.states)).status == "proved"
 
@@ -99,15 +98,16 @@ def test_synthesized_verilog_matches_ir(path, tmp_path):
 @rtl
 @pytest.mark.parametrize("name", ["buffer", "crossing", "counter", "bits", "meter"])
 def test_verilog_proof(name, tmp_path):
-    m = compile_text(BITS) if name == "bits" else load(f"examples/compact/{name}.pspec")
+    m = compile_text(BITS) if name == "bits" else load(f"examples/{name}/src/{name}.pspec")
     _, v, _ = emit(m, tmp_path)
     assert compare_verilog(m, v, clocked=bool(m.states)).status == "proved"
 
 
 @pytest.mark.parametrize("name", ["pipeline", "lanes", "dual_fetch", "accumulator"])
 def test_published_rtl_examples(name, tmp_path):
-    model = load(f"examples/{name}.english")
-    published = Path(f"examples/verilog/{model.name}.v")
+    example = Path("examples") / ("pipeline" if name == "accumulator" else name)
+    model = load(example / "src" / f"{name}.english")
+    published = example / "output" / f"{model.name}.v"
     generated = emit(model, tmp_path, target="verilog")[0]
     assert generated.read_bytes() == published.read_bytes()
     result = prove(model)
@@ -116,12 +116,10 @@ def test_published_rtl_examples(name, tmp_path):
         assert compare_verilog(model, published, clocked=True).status == "proved"
 
 
-@pytest.mark.parametrize(
-    "name", ["pipeline", "lanes", "dual_fetch", "synthesis/dispatch", "synthesis/equal_share"]
-)
+@pytest.mark.parametrize("name", ["pipeline", "lanes", "dual_fetch", "dispatch", "equal_share"])
 def test_example_trace_matches_interpreter_and_generated_python(name, tmp_path):
-    model = load(f"examples/{name}.english")
-    with open(f"examples/{name}.jsonl") as stream:
+    model = load(f"examples/{name}/src/{name}.english")
+    with open(f"examples/{name}/src/{name}.jsonl") as stream:
         frames = list(replay(model, stream))
     assert frames and not any(frame.failures for frame in frames)
     program = runpy.run_path(str(emit(model, tmp_path, target="python")[0]))
@@ -133,8 +131,8 @@ def test_example_trace_matches_interpreter_and_generated_python(name, tmp_path):
 
 @rtl
 def test_handwritten_verilog_and_faults(tmp_path):
-    m = load("examples/buffer.english")
-    original = Path("examples/implementations/buffer.v")
+    m = load("examples/buffer/src/buffer.english")
+    original = Path("examples/buffer/src/implementations/buffer.v")
     assert compare_verilog(m, original).status == "proved"
     broken = tmp_path / "broken.v"
     broken.write_text(
@@ -175,8 +173,8 @@ def run_verilog(tmp_path, model, bench):
 
 @sim
 def test_clocked_verilog_replays_real_trace(tmp_path):
-    m = load("examples/compact/buffer.pspec")
-    with open("examples/compact/buffer.jsonl") as stream:
+    m = load("examples/buffer/src/buffer.pspec")
+    with open("examples/buffer/src/compact.jsonl") as stream:
         frames = list(replay(m, stream))
     steps = []
     expected = []
@@ -244,10 +242,10 @@ def test_bit_level_simulation(tmp_path):
 
 
 @sim
-@pytest.mark.parametrize("name", ["dual_fetch", "synthesis/dispatch", "synthesis/equal_share"])
+@pytest.mark.parametrize("name", ["dual_fetch", "dispatch", "equal_share"])
 def test_clocked_verilog_against_expected_trace(name, tmp_path):
-    model = load(f"examples/{name}.english")
-    with open(f"examples/{name}.jsonl") as stream:
+    model = load(f"examples/{name}/src/{name}.english")
+    with open(f"examples/{name}/src/{name}.jsonl") as stream:
         frames = list(replay(model, stream))
 
     def bits(signals, values):

@@ -14,7 +14,7 @@ from plainstep.codegen import Verilog
 from plainstep.compare import Comparison, _Queries, _rtl_induction
 from plainstep.rtl import lower
 
-ARB = "examples/synthesis/arbiter.english"
+ARB = "examples/arbiter/src/arbiter.english"
 rtl = pytest.mark.skipif(
     not (
         shutil.which("yosys")
@@ -80,9 +80,9 @@ def test_no_emission_on_incomplete_result(tmp_path, capsys, source, reason):
 
 def test_gate_on_challenge(tmp_path):
     out = tmp_path / "out"
-    assert build(out, "examples/incomplete.english", "python", "--challenge") == 1
+    assert build(out, "examples/incomplete/src/incomplete.english", "python", "--challenge") == 1
     assert not out.exists()
-    assert build(out, "examples/incomplete.english") == 0
+    assert build(out, "examples/incomplete/src/incomplete.english") == 0
     assert main(["compile", ARB, "--challenge", "-o", str(out)]) == 2
 
 

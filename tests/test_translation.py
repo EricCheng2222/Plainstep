@@ -15,26 +15,17 @@ cbmc = pytest.mark.skipif(
     not (shutil.which("cbmc") or shutil.which("cbmc", path=str(Path(sys.executable).parent))),
     reason="requires CBMC",
 )
-examples = (
-    sorted(Path("examples").glob("*.english"))
-    + sorted(Path("examples/compact").glob("*.pspec"))
-    + sorted(Path("examples/synthesis").glob("*.english"))
-    + sorted(Path("examples/software").glob("*.english"))
-    + [Path("examples/one_to_four/broadcast/fanout.english")]
-)
 
 
-@pytest.mark.parametrize("path", examples)
-def test_generated_python_matches_ir(path, tmp_path):
-    model = load(path)
+def test_generated_python_matches_ir(example_spec, tmp_path):
+    model = load(example_spec)
     py = emit(model, tmp_path, target="python")[0]
     assert prove_python(model, py).status == "proved"
 
 
 @cbmc
-@pytest.mark.parametrize("path", examples)
-def test_generated_c_matches_ir(path, tmp_path):
-    model = load(path)
+def test_generated_c_matches_ir(example_spec, tmp_path):
+    model = load(example_spec)
     c = emit(model, tmp_path, target="c")[1]
     assert prove_c(model, c).status == "proved"
 
@@ -50,7 +41,7 @@ def test_generated_c_matches_ir(path, tmp_path):
     ],
 )
 def test_python_mutations(tmp_path, old, new, error):
-    m = load("examples/counter.english")
+    m = load("examples/counter/src/counter.english")
     py = emit(m, tmp_path, target="python")[0]
     assert old in py.read_text()
     py.write_text(py.read_text().replace(old, new))
@@ -68,7 +59,7 @@ def test_python_mutations(tmp_path, old, new, error):
     ],
 )
 def test_python_choice_mutations(tmp_path, spec, old, new, error):
-    model = load(f"examples/software/{spec}.english")
+    model = load(f"examples/{spec}/src/{spec}.english")
     (py,) = emit(model, tmp_path, target="python")
     assert old in py.read_text()
     py.write_text(py.read_text().replace(old, new))
@@ -77,7 +68,7 @@ def test_python_choice_mutations(tmp_path, spec, old, new, error):
 
 
 def test_python_rejects_side_effects_and_invalid_wrappers_without_execution(tmp_path):
-    m = load("examples/buffer.english")
+    m = load("examples/buffer/src/buffer.english")
     py = emit(m, tmp_path, target="python")[0]
     original = py.read_text()
     side_effect = tmp_path / "sentinel"
@@ -106,7 +97,7 @@ def test_exact_integer_intermediate_not_implicitly_wrapped(tmp_path):
 
 
 def test_cli_python_queries(tmp_path):
-    path = "examples/counter.english"
+    path = "examples/counter/src/counter.english"
     py = emit(load(path), tmp_path, target="python")[0]
     smt = tmp_path / "proof.smt2"
     assert main(["prove-python", path, str(py), "--smt2", str(smt)]) == 0
@@ -174,7 +165,7 @@ def test_wide_c(tmp_path):
     ],
 )
 def test_c_mutations(tmp_path, old, new, error):
-    m = load("examples/counter.english")
+    m = load("examples/counter/src/counter.english")
     c = emit(m, tmp_path, target="c")[1]
     assert old in c.read_text()
     c.write_text(c.read_text().replace(old, new))
@@ -184,7 +175,7 @@ def test_c_mutations(tmp_path, old, new, error):
 
 @cbmc
 def test_unwinding_is_not_a_pass(tmp_path):
-    m = load("examples/buffer.english")
+    m = load("examples/buffer/src/buffer.english")
     c = emit(m, tmp_path, target="c")[1]
     c.write_text(
         c.read_text().replace(
@@ -197,7 +188,7 @@ def test_unwinding_is_not_a_pass(tmp_path):
 
 @cbmc
 def test_c_header_and_proof_directive_rejected(tmp_path):
-    m = load("examples/counter.english")
+    m = load("examples/counter/src/counter.english")
     header, c, _ = emit(m, tmp_path, target="c")
     h = header.read_text()
     header.write_text(h.replace("bool", "int"))
@@ -211,7 +202,7 @@ def test_c_header_and_proof_directive_rejected(tmp_path):
 
 @cbmc
 def test_combined_report(tmp_path):
-    path = "examples/counter.english"
+    path = "examples/counter/src/counter.english"
     py, _, _, _, c, *_ = emit(load(path), tmp_path, target="all")
     report = tmp_path / "review.html"
     harness = tmp_path / "obligations.c"

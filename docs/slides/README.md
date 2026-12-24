@@ -19,11 +19,11 @@ Open the notes before entering full screen and put the notes window on your own 
 Run these commands from the repository root with CBMC installed.
 
 ```sh
-uv run --extra rtl plainstep compile examples/synthesis/arbiter.english \
+uv run --extra rtl plainstep compile examples/arbiter/src/arbiter.english \
   --verified --challenge -o build/intro
 cp build/intro/FairArbiter.review.html docs/slides/arbiter-review.html
-cp build/intro/FairArbiter.hpp examples/systemc/
-uv run plainstep chart examples/APB_master.english --trace examples/APB_master.jsonl \
+cp build/intro/FairArbiter.hpp examples/arbiter/output/
+uv run plainstep chart examples/apb/src/APB_master.english --trace examples/apb/src/APB_master.jsonl \
   -o docs/slides/apb-review.html
 uv run pytest tests/test_charts.py tests/test_apb.py
 ```

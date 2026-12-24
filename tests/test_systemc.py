@@ -4,7 +4,6 @@ import json
 import shutil
 import subprocess
 from hashlib import sha256
-from pathlib import Path
 
 import pytest
 
@@ -13,17 +12,11 @@ from plainstep.cli import main
 from plainstep.codegen import emit
 from plainstep.prove_systemc import prove_systemc
 
-COUNTER = "examples/compact/counter.pspec"
-EXAMPLES = (
-    sorted(Path("examples").glob("*.english"))
-    + sorted(Path("examples/compact").glob("*.pspec"))
-    + sorted(Path("examples/synthesis").glob("*.english"))
-)
+COUNTER = "examples/counter/src/counter.pspec"
 
 
-@pytest.mark.parametrize("path", EXAMPLES)
-def test_generated_source_matches_ir(path, tmp_path):
-    model = load(path)
+def test_generated_source_matches_ir(example_spec, tmp_path):
+    model = load(example_spec)
     (header,) = emit(model, tmp_path, target="systemc")
     assert header.name == model.name + ".hpp"
     assert prove_systemc(model, header).status == "proved"

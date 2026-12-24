@@ -8,7 +8,7 @@ from plainstep.cli import main
 
 
 def test_safety_can_hold_despite_missing_requirement(tmp_path):
-    path = "examples/incomplete.english"
+    path = "examples/incomplete/src/incomplete.english"
     report = tmp_path / "lamp.html"
     assert main(["prove", path, "--strict"]) == 0
     assert main(["prove", path, "--strict", "--challenge", "--report", str(report)]) == 1
@@ -24,8 +24,8 @@ def test_safety_can_hold_despite_missing_requirement(tmp_path):
 
 
 def test_uniqueness_for_the_reference_examples():
-    assert main(["challenge", "examples/counter.english"]) == 0
-    assert main(["prove", "examples/buffer.english", "--challenge", "--strict"]) == 0
+    assert main(["challenge", "examples/counter/src/counter.english"]) == 0
+    assert main(["prove", "examples/buffer/src/buffer.english", "--challenge", "--strict"]) == 0
 
 
 def test_reachable_later_gap_and_unreachable_candidate():
@@ -55,7 +55,7 @@ def test_derived_guards_are_recomputed_for_alternatives():
 
 
 def test_unsupported_scope_and_refuted_spec():
-    assert challenge(load("examples/overflow.english")).status == "unknown"
+    assert challenge(load("examples/overflow/src/overflow.english")).status == "unknown"
     spec = compile_text("""
     spec Alias.
     output lamp is boolean.
@@ -68,7 +68,7 @@ def test_unsupported_scope_and_refuted_spec():
 
 
 def test_decision_scope_ignores_generated_monitor_state(tmp_path, capsys):
-    source = Path("examples/synthesis/arbiter.english")
+    source = Path("examples/arbiter/src/arbiter.english")
     cmd = ["challenge", str(source)]
     assert main(cmd) == 0
     out = capsys.readouterr().out
@@ -84,7 +84,7 @@ def test_decision_scope_ignores_generated_monitor_state(tmp_path, capsys):
 
 
 def test_deadline_gap_reaches_a_winning_successor():
-    gap = challenge(load("examples/crossing.english"))
+    gap = challenge(load("examples/crossing/src/crossing.english"))
     assert gap.status == "gap" and gap.continuing
     assert gap.following["phase"] != gap.trace[-1].next["phase"]
 

@@ -17,7 +17,15 @@ def test_complete_specifications_in_documentation(file):
     examples = re.findall(r"\x60{3}text\n(.*?)\x60{3}", Path(file).read_text(), re.S)
     assert examples
     for source in examples:
-        model = compile_text(source, base_dir="examples")
+        # Resolve each excerpt in the same project as its full source.
+        directory = None
+        if "APB" in source:
+            directory = "examples/apb/src"
+        elif "ordered_stream.english" in source:
+            directory = "examples/dual_fetch/src"
+        elif "staged_execution.english" in source:
+            directory = "examples/pipeline/src"
+        model = compile_text(source, base_dir=directory)
         evidence = prove(model, depth=12)
         assert evidence.status == "proved"
         assert not evidence.missing(model)
@@ -32,7 +40,7 @@ def test_admission_pattern_in_guide_is_executable(tmp_path):
 
 
 def test_report_records_mismatch_even_when_spec_proved(tmp_path, capsys):
-    spec = "examples/crossing.english"
+    spec = "examples/crossing/src/crossing.english"
     py, _, _ = emit(load(spec), tmp_path)
     report = tmp_path / "proof.html"
     params = ["prove", spec, "--report", str(report), "--python", str(py)]
@@ -47,7 +55,7 @@ def test_report_records_mismatch_even_when_spec_proved(tmp_path, capsys):
 
 
 def test_report_paths_cannot_overwrite_inputs(tmp_path):
-    spec = "examples/crossing.english"
+    spec = "examples/crossing/src/crossing.english"
     py, _, _ = emit(load(spec), tmp_path)
     text = py.read_text()
     assert main(["prove", spec, "--python", str(py), "--report", str(py)]) == 2
@@ -55,11 +63,11 @@ def test_report_paths_cannot_overwrite_inputs(tmp_path):
 
 
 def test_cli_from_source_to_evidence(tmp_path):
-    path = "examples/buffer.english"
+    path = "examples/buffer/src/buffer.english"
     assert main(["check", path]) == 0
     assert main(["compile", path, "-o", str(tmp_path)]) == 0
     assert main(["prove", path, "--strict", "--traces", str(tmp_path)]) == 0
     assert main(["run", path, str(tmp_path / "goal-07.jsonl")]) == 0
-    assert main(["run", path, "examples/buffer.jsonl"]) == 0
+    assert main(["run", path, "examples/buffer/src/buffer.jsonl"]) == 0
     assert main(["compare-python", path, str(tmp_path / "OneWordBuffer.py"), "--limit", "1"]) == 1
     assert main(["prove", path, "--clocked"]) == 2

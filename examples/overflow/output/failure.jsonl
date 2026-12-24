@@ -1,0 +1,4 @@
+{"step": 0, "state": {"count": 0}, "inputs": {"pulse_arrives": true}, "outputs": {"reading": 0}, "next": {"count": 1}, "failures": [], "hits": [], "pending": {}}
+{"step": 1, "state": {"count": 1}, "inputs": {"pulse_arrives": true}, "outputs": {"reading": 1}, "next": {"count": 2}, "failures": [], "hits": [], "pending": {}}
+{"step": 2, "state": {"count": 2}, "inputs": {"pulse_arrives": true}, "outputs": {"reading": 2}, "next": {"count": 3}, "failures": [], "hits": [], "pending": {}}
+{"step": 3, "state": {"count": 3}, "inputs": {"pulse_arrives": true}, "outputs": {"reading": 3}, "next": {"count": 0}, "failures": ["Whenever the count is three, the count must stay the same."], "hits": ["Whenever the count is three, the count must stay the same.", "Show an example where the count is three."], "pending": {}}

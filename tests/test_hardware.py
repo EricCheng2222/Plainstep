@@ -21,9 +21,9 @@ pytestmark = pytest.mark.skipif(
     ),
     reason="requires Yosys or the rtl extra",
 )
-BRIDGE = Path("examples/implementations/level_bridge.v")
+BRIDGE = Path("examples/level_bridge/src/level_bridge.v")
 DOMAINS = ["src_clk=request", "dst_clk=observed"]
-ARBITER = "examples/synthesis/arbiter.english"
+ARBITER = "examples/arbiter/src/arbiter.english"
 
 
 def bridge(tmp_path, text, domains=DOMAINS, levels=("source_level",)):
@@ -134,7 +134,13 @@ def test_output_only_mismatch_is_distinct_from_reset_and_update(tmp_path):
 
 def test_xz_export_and_negative_control(tmp_path, capsys):
     smt = tmp_path / "arbiter.smt2"
-    base = ["compare-verilog", ARBITER, "examples/verilog/FairArbiter.v", "--clocked", "--xz"]
+    base = [
+        "compare-verilog",
+        ARBITER,
+        "examples/arbiter/output/FairArbiter.v",
+        "--clocked",
+        "--xz",
+    ]
     assert main([*base, "--smt2", str(smt)]) == 0
     assert "X/Z mask proof" in capsys.readouterr().out
     text = smt.read_text()
@@ -213,7 +219,7 @@ def test_real_four_state_simulator_matches_mask_example(tmp_path, symbol):
 
 
 def test_real_hierarchy_closes_and_detects_a_crossed_apb_bus(tmp_path):
-    m = load("examples/APB_system.english")
+    m = load("examples/apb/src/APB_system.english")
     path = tmp_path / "ApbSubsystem.v"
     text = Verilog(m).source()
     path.write_text(text)

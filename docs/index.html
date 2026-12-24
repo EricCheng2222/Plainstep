@@ -36,7 +36,7 @@
       <aside hidden>
         <p>Suppose both clients request the bus every cycle. Giving the reader permanent priority would leave the writer waiting forever.</p>
         <p>“Too long” requires a design decision. We choose one cycle for this example. A human still has to decide whether that meets the real need.</p>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/synthesis/arbiter.english">Bus arbiter specification</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/arbiter/src/arbiter.english">Bus arbiter specification</a>
       </aside>
     </section>
 
@@ -49,7 +49,7 @@
         <dt>Deadline</dt><dd>Whenever the writer is waiting, the writer <strong>must</strong> be satisfied <strong>within one step.</strong></dd>
         <dt>Preference</dt><dd><strong>Prefer</strong> that the grant is reading.</dd>
       </dl>
-      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/synthesis/arbiter.english">Read the full English specification</a></footer>
+      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/arbiter/src/arbiter.english">Read the full English specification</a></footer>
       <aside hidden>
         <p>Each step represents one cycle. A request can succeed now or on the next cycle. Withdrawing the request also satisfies the obligation.</p>
         <p>The full specification gives the reader the same deadline. It forbids serving a client that has no request and forbids idling when either client waits. Preference breaks a tie only when both choices remain safe.</p>
@@ -73,11 +73,11 @@
           <p>Otherwise, report reading.</p>
         </blockquote>
       </div>
-      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/expanded/arbiter.english">Open the expanded English</a></footer>
+      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/arbiter/output/arbiter.expanded.english">Open the expanded English</a></footer>
       <aside hidden>
         <p>The author specified a deadline without specifying a register. The solver considers future requests and derives this one bit of memory.</p>
         <p>Trace the highlighted branch when both clients request a second consecutive cycle. The expanded file can also compile on its own. Keep the original file if you want to change the goals and synthesize again.</p>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/expanded/arbiter.english">All state updates and grant rules</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/arbiter/output/arbiter.expanded.english">All state updates and grant rules</a>
       </aside>
     </section>
 
@@ -107,7 +107,7 @@
         <p>Start from the six example cycles. Choose Both twice, then choose Both followed by Reader only to show a cancellation. Reset returns the controller to its initial state and clears the history.</p>
         <p>The demo uses all eight transitions from the generated Python model. It runs entirely in the browser. A trace illustrates one execution. The formal checks cover all legal executions.</p>
         <p>Open the timing chart. The report counts from step 0. Try withdrawing the writer’s request at step 1. Does cancellation count as satisfaction? In this contract it does.</p>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/verilog/FairArbiter.v">Generated Verilog</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/arbiter/output/FairArbiter.v">Generated Verilog</a>
       </aside>
     </section>
 
@@ -125,7 +125,7 @@
       <footer><a href="slides/arbiter-review.html">See the alternative in the proof report</a></footer>
       <aside hidden>
         <p>Both rows assume continuous requests. In the first cycle, either grant has a safe continuation under every legal future input sequence. The second row illustrates a controller that chooses to write first.</p>
-        <p>Run plainstep challenge examples/synthesis/arbiter.english --requirements-only to see the gap. Repeat without the flag. The preference makes the selected action unique. Remove that sentence and the compiler must break a tie.</p>
+        <p>Run plainstep challenge examples/arbiter/src/arbiter.english --requirements-only to see the gap. Repeat without the flag. The preference makes the selected action unique. Remove that sentence and the compiler must break a tie.</p>
         <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/verification.md#challenge-the-specification">How the challenge works</a>
       </aside>
     </section>
@@ -148,11 +148,11 @@
         </table>
       </div>
       <p class="finding">Plainstep reports <strong>UNREALIZABLE</strong> before it generates code.</p>
-      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/synthesis/rejected/immediate.english">Inspect the conflicting requirements</a></footer>
+      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/arbiter/src/rejected/immediate.english">Inspect the conflicting requirements</a></footer>
       <aside hidden>
         <p>Walk through the three grants one at a time. Every grant breaks at least one requirement. This input is legal, so a controller that satisfies both demands cannot exist.</p>
         <p>The team could change the timing requirement or provide more capacity. A solver timeout would instead produce an inconclusive result.</p>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/synthesis/rejected/immediate.english">Immediate-service example</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/arbiter/src/rejected/immediate.english">Immediate-service example</a>
       </aside>
     </section>
 
@@ -168,12 +168,12 @@
           <tr><th scope="row">Verilog</th><td>FairArbiter.v</td><td>Sample the grant before the rising edge.</td></tr>
         </tbody>
       </table>
-      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/systemc/FairArbiter.hpp">Generated SystemC</a>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/verilog/FairArbiter.v">Generated Verilog</a>
+      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/arbiter/output/FairArbiter.hpp">Generated SystemC</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/arbiter/output/FairArbiter.v">Generated Verilog</a>
         <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/integration.md">All interfaces</a></footer>
       <aside hidden>
         <p>The controller reads inputs and old state together. The grant is visible before the state changes. Software passes the next state into the following call. The hardware wrapper keeps it in a register.</p>
-        <p>Run plainstep compile examples/synthesis/arbiter.english --target systemc --verified to produce the C++ header and its proof. The model has a combinational method and a rising-edge method. Bind signals to every port, including the state output.</p>
+        <p>Run plainstep compile examples/arbiter/src/arbiter.english --target systemc --verified to produce the C++ header and its proof. The model has a combinational method and a rising-edge method. Bind signals to every port, including the state output.</p>
         <p>The compiler also emits JSON for tools that consume the typed model. Explicit rules and synthesized decisions use the same backends.</p>
         <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/integration.md">Interfaces and timing</a>
       </aside>
@@ -240,7 +240,7 @@
         <p>We replaced the wait register’s reset constant with the XOR of a request and itself. Binary equivalence passed. The symbolic mask proof failed, and Icarus Verilog reproduced the problem for X and Z separately.</p>
         <p>The proof assumes a clean clock edge and known reset signal. It leaves the previous registers and data inputs unconstrained during reset. Normal cycles assume known legal inputs. The mask model does not resolve tri-state drivers.</p>
         <p>The crossing example transfers a single slow-changing level. The checker requires declared port clocks and explicit level names. It cannot establish pulse delivery, multi-bit coherence or physical timing.</p>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/implementations/level_bridge.v">Two-clock example</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/level_bridge/src/level_bridge.v">Two-clock example</a>
       </aside>
     </section>
 
@@ -258,8 +258,8 @@
       </table>
       <p class="finding">The write takes effect at <strong>step 4</strong>. At <strong>step 6</strong>, the master reads back <strong>0x12345678</strong>.</p>
       <footer><a href="slides/apb-review.html#timing">Inspect all 29 steps</a>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/APB_master.english">Master specification</a>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/APB_slave.english">Slave specification</a></footer>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/apb/src/APB_master.english">Master specification</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/apb/src/APB_slave.english">Slave specification</a></footer>
       <aside hidden>
         <p>APB is the Advanced Peripheral Bus. The master accepts the first request at step 0. PSEL stays high for the six steps shown. PENABLE is high during access. Completion needs PSEL, PENABLE and PREADY together.</p>
         <p>The next request is already waiting. The master accepts that read on the write’s completion edge and goes straight to setup. The independent transaction model expects the old register value through step 3 and the new value after step 4.</p>
@@ -276,16 +276,16 @@
         <dt>Connect</dt><dd>The APB example wires the master to the slave. A separate register model predicts each response and checks for unintended writes.</dd>
         <dt>Observe</dt><dd>Icarus, Verilator and SystemC agreed on <strong>10 transfers</strong>, <strong>7 wait cycles</strong> and <strong>2 expected errors</strong> in the 29-step run.</dd>
       </dl>
-      <p class="run-pair"><code>uv run python -m examples.apb.run <span>--run all --waves</span></code></p>
+      <p class="run-pair"><code>uv run python -m examples.apb.src.run <span>--run all --waves</span></code></p>
       <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/dv.md">Set up simulation</a>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/apb/pair_tb.sv">SystemVerilog bench</a>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/apb/pair_tb.cpp">SystemC bench</a></footer>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/apb/src/pair_tb.sv">SystemVerilog bench</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/apb/src/pair_tb.cpp">SystemC bench</a></footer>
       <aside hidden>
-        <p>First run uv run plainstep dv examples/APB_master.english --goals --cycles 1000 --seed 42 --strict --run icarus --waves. This generates tests for one block from solver witnesses and seeded inputs. A passive monitor counts actual triggers and checks the claims.</p>
+        <p>First run uv run plainstep dv examples/apb/src/APB_master.english --goals --cycles 1000 --seed 42 --strict --run icarus --waves. This generates tests for one block from solver witnesses and seeded inputs. A passive monitor counts actual triggers and checks the claims.</p>
         <p>The command on this slide runs the connected pair. It checks 18 properties of the combined IR plus reset, then uses a separately written scoreboard in simulation. The two errors exercise an unmapped write and a misaligned read.</p>
         <p>For a longer run, add --extra-transfers 1000 --seed 42. All three simulators completed 1,010 transfers across 6,534 cycles. The generated transaction plan includes waits, idle gaps and invalid addresses.</p>
         <p>Test coverage counts observed scenarios. Even if all goals are hit, other input sequences remain untested. The protocol permits waiting forever if the peripheral never becomes ready.</p>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/apb/check_link.py">Connected IR checks</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/apb/src/check_link.py">Connected IR checks</a>
       </aside>
     </section>
 
@@ -294,7 +294,7 @@
       <p class="lead">Run these commands on macOS or Linux with Git and <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>.</p>
       <pre id="commands"><code>git clone https://github.com/EricCheng2222/Plainstep.git
 cd Plainstep
-spec=examples/synthesis/arbiter.english
+spec=examples/arbiter/src/arbiter.english
 
 uv run plainstep expand "$spec"
 uv run --extra rtl plainstep compile "$spec" --verified --challenge \
@@ -302,7 +302,7 @@ uv run --extra rtl plainstep compile "$spec" --verified --challenge \
       <p class="next-step">Open <code>build/FairArbiter.review.html</code> to inspect the Verilog proof and decide whether the rules match your intent.</p>
       <footer><button id="copy" class="interaction">Copy commands</button>
         <a href="https://github.com/EricCheng2222/Plainstep#try-it">Setup and verification</a>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/synthesis.md">More examples</a></footer>
+        <a href="https://github.com/EricCheng2222/Plainstep/tree/main/examples">More examples</a></footer>
       <aside hidden>
         <p>The final command checks the model, the choices and the emitted Verilog. To check a file later, run plainstep compare-verilog "$spec" build/FairArbiter.v --clocked --xz. Omit --target verilog from the build to include Python, C and SystemC. C verification needs CBMC.</p>
         <p>For a second experiment, change the preference from reading to writing and run expand again. The first grant under contention changes. Both deadlines still hold.</p>

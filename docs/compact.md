@@ -2,7 +2,7 @@
 
 The primary input is [controlled English](english.md). A second front end serves authors who need explicit bit operations, named constants or short hardware identifiers. A file starting with `spec` selects the compact grammar. Both front ends construct the same typed expressions and use the same transition, proof, code generation and trace semantics.
 
-See [the byte adder](../examples/compact/meter.pspec) and [the buffer](../examples/compact/buffer.pspec).
+See [the byte adder](../examples/meter/src/meter.pspec) and [the buffer](../examples/buffer/src/buffer.pspec).
 
 ```text
 spec Example.

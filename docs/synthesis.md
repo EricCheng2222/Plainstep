@@ -2,7 +2,7 @@
 
 Three workers need to share two execution slots. A reviewer cares about capacity, priority and how long a ready worker can wait. Can the compiler derive the scheduling rules and any memory they need?
 
-This is the entire [dispatcher specification](../examples/synthesis/dispatch.english).
+This is the entire [dispatcher specification](../examples/dispatch/src/dispatch.english).
 
 ```text
 This specification describes a parallel dispatcher.
@@ -33,13 +33,13 @@ When all three workers stay ready, Plainstep produces this schedule.
 | 2 | Parser | Renderer | Indexer |
 | 3 | Parser | Indexer | Renderer |
 
-The parser runs every step. The renderer and indexer take turns because their deadlines outrank the preferences. The [expanded rules](../examples/expanded/dispatch.english) store one bit to remember whether the indexer waited. The [generated Verilog](../examples/verilog/ParallelDispatcher.v) implements the same decisions.
+The parser runs every step. The renderer and indexer take turns because their deadlines outrank the preferences. The [expanded rules](../examples/dispatch/output/dispatch.expanded.english) store one bit to remember whether the indexer waited. The [generated Verilog](../examples/dispatch/output/ParallelDispatcher.v) implements the same decisions.
 
 **Is that the intended kind of fairness?** A one-step waiting bound allows the parser to receive twice as much service as either other worker. If every worker should receive an equal share, the author needs a stronger contract. This is a judgment for a human reviewer.
 
 ### Express equal service
 
-The [equal-share revision](../examples/synthesis/equal_share.english) adds four sentences.
+The [equal-share revision](../examples/equal_share/src/equal_share.english) adds four sentences.
 
 ```
 All workers are ready exactly when the parser is ready and the renderer is ready and the indexer is ready.
@@ -50,13 +50,13 @@ For each worker, whenever all workers are ready, that worker must be resting wit
 
 While all three stay ready, two must run on every step and each must sit out at least once in any three consecutive steps. That leaves six turns and caps each worker at two. Each therefore gets exactly two. Losing full demand cancels the rest obligation. The original service bound still applies.
 
-The [new expansion](../examples/expanded/equal_share.english) uses two waiting bits. Under continuous demand it runs the parser and renderer, then the parser and indexer, then the renderer and indexer. Compare the [new Verilog](../examples/verilog/EqualShareDispatcher.v) with [the original](../examples/verilog/ParallelDispatcher.v).
+The [new expansion](../examples/equal_share/output/equal_share.expanded.english) uses two waiting bits. Under continuous demand it runs the parser and renderer, then the parser and indexer, then the renderer and indexer. Compare the [new Verilog](../examples/equal_share/output/EqualShareDispatcher.v) with [the original](../examples/dispatch/output/ParallelDispatcher.v).
 
-Replay the [original trace](../examples/synthesis/dispatch.jsonl) and the [equal-share trace](../examples/synthesis/equal_share.jsonl). They supply identical inputs. On the third step the original controller runs the parser and renderer while the revised controller runs the renderer and indexer.
+Replay the [original trace](../examples/dispatch/src/dispatch.jsonl) and the [equal-share trace](../examples/equal_share/src/equal_share.jsonl). They supply identical inputs. On the third step the original controller runs the parser and renderer while the revised controller runs the renderer and indexer.
 
 ```sh
-plainstep run examples/synthesis/dispatch.english examples/synthesis/dispatch.jsonl
-plainstep run examples/synthesis/equal_share.english examples/synthesis/equal_share.jsonl
+plainstep run examples/dispatch/src/dispatch.english examples/dispatch/src/dispatch.jsonl
+plainstep run examples/equal_share/src/equal_share.english examples/equal_share/src/equal_share.jsonl
 ```
 
 An [independent test](../tests/test_groups.py) counts turns directly from the implementation equations. It checks the first three steps from reset and any three steps following an arbitrary legal transition. These two cases cover every reachable window. Allowing both waiting bits to start set would introduce an unreachable state and a spurious failure.
@@ -77,14 +77,14 @@ The compiler also has to handle every pattern of requests arriving and disappear
 
 | Specification | What the author leaves open | What to check in the expansion |
 | --- | --- | --- |
-| [Parallel dispatcher](../examples/synthesis/dispatch.english) and [equal-share revision](../examples/synthesis/equal_share.english) | Three simultaneous decisions under one capacity limit | Compare [bounded waiting](../examples/expanded/dispatch.english) with [equal service under full demand](../examples/expanded/equal_share.english). |
-| [Bus arbiter](../examples/synthesis/arbiter.english) | Which client gets the bus when both want it | [The preferred reader yields to an overdue writer](../examples/expanded/arbiter.english). See [Verilog](../examples/verilog/FairArbiter.v). |
-| [Issue controller](../examples/synthesis/issue.english) | How many ready instructions to issue | [Two thresholds and a default](../examples/expanded/issue.english) implement the maximum safe count, including a redirect. |
-| [Capacity reserve](../examples/synthesis/reserve.english) | A background admission and the next capacity | [The last unit stays available](../examples/expanded/reserve.english) even before a priority request arrives. |
-| [Parcel routing](../examples/synthesis/shipping.english) | Which service to use for a weight and customer preference | [The selected service](../examples/expanded/shipping.english) changes at 2,000 and 30,000 grams. |
-| [Display controller](../examples/synthesis/display.english) | The next brightness level of a persistent display | [Bright goes through dim](../examples/expanded/display.english) after activity stops in an occupied room. Leaving the room overrides that sequence. |
+| [Parallel dispatcher](../examples/dispatch/src/dispatch.english) and [equal-share revision](../examples/equal_share/src/equal_share.english) | Three simultaneous decisions under one capacity limit | Compare [bounded waiting](../examples/dispatch/output/dispatch.expanded.english) with [equal service under full demand](../examples/equal_share/output/equal_share.expanded.english). |
+| [Bus arbiter](../examples/arbiter/src/arbiter.english) | Which client gets the bus when both want it | [The preferred reader yields to an overdue writer](../examples/arbiter/output/arbiter.expanded.english). See [Verilog](../examples/arbiter/output/FairArbiter.v). |
+| [Issue controller](../examples/issue/src/issue.english) | How many ready instructions to issue | [Two thresholds and a default](../examples/issue/output/issue.expanded.english) implement the maximum safe count, including a redirect. |
+| [Capacity reserve](../examples/reserve/src/reserve.english) | A background admission and the next capacity | [The last unit stays available](../examples/reserve/output/reserve.expanded.english) even before a priority request arrives. |
+| [Parcel routing](../examples/shipping/src/shipping.english) | Which service to use for a weight and customer preference | [The selected service](../examples/shipping/output/shipping.expanded.english) changes at 2,000 and 30,000 grams. |
+| [Display controller](../examples/display/src/display.english) | The next brightness level of a persistent display | [Bright goes through dim](../examples/display/output/display.expanded.english) after activity stops in an occupied room. Leaving the room overrides that sequence. |
 
-A useful negative example is the [impossible arbiter](../examples/synthesis/rejected/immediate.english). It promises immediate service to two clients that can request the same single grant. Running `plainstep synthesize examples/synthesis/rejected/immediate.english` reports a legal input where both wait and the source requirement each possible grant violates.
+A useful negative example is the [impossible arbiter](../examples/arbiter/src/rejected/immediate.english). It promises immediate service to two clients that can request the same single grant. Running `plainstep synthesize examples/arbiter/src/rejected/immediate.english` reports a legal input where both wait and the source requirement each possible grant violates.
 
 ## Read the contract
 
@@ -124,7 +124,7 @@ The stream and pipeline examples in the [architecture guide](architecture.md) de
 After [installation](../README.md#try-it), run these commands from the repository root.
 
 ```sh
-spec=examples/synthesis/dispatch.english
+spec=examples/dispatch/src/dispatch.english
 plainstep synthesize "$spec" --no-ties --smt2 build/dispatch-policy.smt2
 plainstep expand "$spec" > build/dispatch-expanded.english
 plainstep check build/dispatch-expanded.english
@@ -139,7 +139,7 @@ Open `build/dispatch.html` to review the original document, priorities, ties, ex
 With CBMC and the RTL tools installed, add the generated implementations to the review.
 
 ```sh
-plainstep prove examples/synthesis/dispatch.english --strict \
+plainstep prove examples/dispatch/src/dispatch.english --strict \
   --formal-python build/ParallelDispatcher.py \
   --formal-c build/ParallelDispatcher.c \
   --formal-systemc build/ParallelDispatcher.hpp \

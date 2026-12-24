@@ -13,9 +13,9 @@ from plainstep.dv import generate, random_trace
 from plainstep.prove_systemc import prove_systemc
 from plainstep.runtime import replay
 
-ARB = "examples/synthesis/arbiter.english"
-COUNTER = "examples/compact/counter.pspec"
-OVERFLOW = "examples/overflow.english"
+ARB = "examples/arbiter/src/arbiter.english"
+COUNTER = "examples/counter/src/counter.pspec"
+OVERFLOW = "examples/overflow/src/overflow.english"
 icarus = pytest.mark.skipif(
     not (shutil.which("iverilog") and shutil.which("vvp")), reason="requires Icarus Verilog"
 )

@@ -1,15 +1,15 @@
 # Reviewing a CPU design in Plainstep
 
-An architect reviewing a fetch unit needs to decide what happens when memory offers two instructions and decode can accept only one. That decision belongs in the specification. The project's [ordered stream](../examples/patterns/ordered_stream.english) and [staged execution](../examples/patterns/staged_execution.english) patterns define how to realize these decisions using ordinary English rules. They use the same [pattern language](patterns.md) as other designs.
+An architect reviewing a fetch unit needs to decide what happens when memory offers two instructions and decode can accept only one. That decision belongs in the specification. The project's [ordered stream](../examples/dual_fetch/src/patterns/ordered_stream.english) and [staged execution](../examples/pipeline/src/patterns/staged_execution.english) patterns define how to realize these decisions using ordinary English rules. They use the same [pattern language](patterns.md) as other designs.
 
 | Design | Architecture | Detailed design | Generated hardware |
 | --- | --- | --- | --- |
-| Fetch two instructions | [Dual fetch](../examples/dual_fetch.english) | [Independent queue implementation](../examples/refinements/dual_fetch.english) | [DualFetch.v](../examples/verilog/DualFetch.v) |
-| Execute instructions in three stages | [Accumulator CPU](../examples/accumulator.english) | [Original CPU](../examples/pipeline.english) | [AccumulatorCpu.v](../examples/verilog/AccumulatorCpu.v) · [TinyPipeline.v](../examples/verilog/TinyPipeline.v) |
+| Fetch two instructions | [Dual fetch](../examples/dual_fetch/src/dual_fetch.english) | [Independent queue implementation](../examples/dual_fetch/src/refinements/dual_fetch.english) | [DualFetch.v](../examples/dual_fetch/output/DualFetch.v) |
+| Execute instructions in three stages | [Accumulator CPU](../examples/pipeline/src/accumulator.english) | [Original CPU](../examples/pipeline/src/pipeline.english) | [AccumulatorCpu.v](../examples/pipeline/output/AccumulatorCpu.v) · [TinyPipeline.v](../examples/pipeline/output/TinyPipeline.v) |
 
 These are separate examples. The fetch unit feeds up to two 32-bit instructions to an external decoder. The small CPU takes one eight-bit instruction per cycle. No two-wide execution unit is implied.
 
-Read the actual output of `expand` for [dual fetch](../examples/expanded/dual_fetch.english) and [the accumulator](../examples/expanded/accumulator.english). Both use deterministic expansion rules for their architectural operations. For an example that leaves a controller decision open, the [issue specification](../examples/synthesis/issue.english) gives constraints on throughput and redirects. The [synthesis pass](synthesis.md) derives [the issue policy](../examples/expanded/issue.english) from those constraints.
+Read the actual output of `expand` for [dual fetch](../examples/dual_fetch/output/dual_fetch.expanded.english) and [the accumulator](../examples/pipeline/output/accumulator.expanded.english). Both use deterministic expansion rules for their architectural operations. For an example that leaves a controller decision open, the [issue specification](../examples/issue/src/issue.english) gives constraints on throughput and redirects. The [synthesis pass](synthesis.md) derives [the issue policy](../examples/issue/output/issue.expanded.english) from those constraints.
 
 ## Dual fetch
 
@@ -31,7 +31,7 @@ The address counts words. Multiply it by four to get a byte address. The two por
 
 ### Walk through the 14-cycle trace
 
-Each number in brackets is an instruction value. A dash means no transfer. The last column is the queue after the edge. The [replay file](../examples/dual_fetch.jsonl) also specifies all addresses and payloads, including invalid lanes.
+Each number in brackets is an instruction value. A dash means no transfer. The last column is the queue after the edge. The [replay file](../examples/dual_fetch/src/dual_fetch.jsonl) also specifies all addresses and payloads, including invalid lanes.
 
 | Cycle | Event | Delivered | Accepted | Queue after edge |
 | ---: | --- | --- | --- | --- |
@@ -56,7 +56,7 @@ The proof considers all 72 control cases from three occupancies, three decode ca
 
 ## Three-stage accumulator CPU
 
-The entire [short specification](../examples/accumulator.english) fits on one screen.
+The entire [short specification](../examples/pipeline/src/accumulator.english) fits on one screen.
 
 ```text
 This specification describes an accumulator CPU.
@@ -77,7 +77,7 @@ Whenever the branch is taken, the accumulator must stay the same.
 Whenever the accumulator is zero, the branch must not be taken.
 ```
 
-In the [original trace](../examples/pipeline.jsonl), the CPU fetches 3, 5 and 255. On cycle 3 it executes the addition of 3, decodes 5 and fetches 255 concurrently. Cycle 4 stalls. The second addition completes on cycle 5, producing 8. On cycle 6 the jump discards 9 and 11 before either can change the result.
+In the [original trace](../examples/pipeline/src/pipeline.jsonl), the CPU fetches 3, 5 and 255. On cycle 3 it executes the addition of 3, decodes 5 and fetches 255 concurrently. Cycle 4 stalls. The second addition completes on cycle 5, producing 8. On cycle 6 the jump discards 9 and 11 before either can change the result.
 
 The original design stores an addend and a pending-jump flag. The staged execution pattern keeps an instruction and a flag indicating whether its stage is occupied. The [state-relation proof](../tests/test_pipeline.py) connects those representations. From reset, any stream of instruction bytes and stall signals produces the same fetch address, result and branch decision each cycle.
 
@@ -90,19 +90,19 @@ Would adding one extra to every operand be a mistake? Changing the instruction r
 Follow the [installation instructions](../README.md#try-it). The combined command uses CBMC 6 for C and Yosys for Verilog. The two Python test files below run the independent architecture proofs with Z3.
 
 ```sh
-plainstep compile examples/dual_fetch.english -o build
-plainstep expand examples/dual_fetch.english > build/dual_fetch.expanded.english
-plainstep run examples/dual_fetch.english examples/dual_fetch.jsonl
-plainstep prove examples/dual_fetch.english --strict --challenge \
+plainstep compile examples/dual_fetch/src/dual_fetch.english -o build
+plainstep expand examples/dual_fetch/src/dual_fetch.english > build/dual_fetch.expanded.english
+plainstep run examples/dual_fetch/src/dual_fetch.english examples/dual_fetch/src/dual_fetch.jsonl
+plainstep prove examples/dual_fetch/src/dual_fetch.english --strict --challenge \
   --formal-python build/DualFetch.py --formal-c build/DualFetch.c \
   --formal-systemc build/DualFetch.hpp \
-  --verilog examples/verilog/DualFetch.v --clocked --report build/DualFetch.html
+  --verilog examples/dual_fetch/output/DualFetch.v --clocked --report build/DualFetch.html
 
-plainstep compile examples/accumulator.english -o build
-plainstep prove examples/accumulator.english --strict --challenge \
+plainstep compile examples/pipeline/src/accumulator.english -o build
+plainstep prove examples/pipeline/src/accumulator.english --strict --challenge \
   --formal-python build/AccumulatorCpu.py --formal-c build/AccumulatorCpu.c \
   --formal-systemc build/AccumulatorCpu.hpp \
-  --verilog examples/verilog/AccumulatorCpu.v --clocked --report build/AccumulatorCpu.html
+  --verilog examples/pipeline/output/AccumulatorCpu.v --clocked --report build/AccumulatorCpu.html
 
 pytest -q tests/test_dual_fetch.py tests/test_pipeline.py
 ```

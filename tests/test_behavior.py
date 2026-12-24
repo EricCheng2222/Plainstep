@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from plainstep import SpecError, compile_text
+from plainstep import SpecError, compile_text, load
 from plainstep.behavior import expand
 from plainstep.challenge import challenge
 from plainstep.cli import main
@@ -12,13 +12,9 @@ from plainstep.codegen import Verilog
 from plainstep.proof import prove
 from plainstep.runtime import Machine
 
-
-def compile_example(source):
-    return compile_text(source, base_dir="examples")
-
-
-CPU = Path("examples/accumulator.english").read_text()
-FETCH = Path("examples/dual_fetch.english").read_text()
+CPU = Path("examples/pipeline/src/accumulator.english")
+FETCH = Path("examples/dual_fetch/src/dual_fetch.english")
+BUFFER = Path("examples/buffer/src/buffer.english")
 
 COMMANDS = """This specification describes a command processor.
 Use "patterns/staged_execution.english" for this behavior.
@@ -33,21 +29,21 @@ If the command is greater than one, add the command to the balance.
 """
 
 
-@pytest.mark.parametrize("name", ["accumulator", "dual_fetch", "buffer"])
-def test_expanded_english_recompiles_to_identical_logic(name, capsys):
-    path = f"examples/{name}.english"
-    assert main(["expand", path]) == 0
+@pytest.mark.parametrize("path", [CPU, FETCH, BUFFER])
+def test_expanded_english_recompiles_to_identical_logic(path, capsys):
+    assert main(["expand", str(path)]) == 0
     text = capsys.readouterr().out
-    if name in ("accumulator", "dual_fetch"):
-        assert text == Path(f"examples/expanded/{name}.english").read_text()
-    before, after = compile_example(Path(path).read_text()), compile_text(text)
+    if path in (CPU, FETCH):
+        expected = path.parent.parent / "output" / f"{path.stem}.expanded.english"
+        assert text == expected.read_text()
+    before, after = load(path), compile_text(text)
     assert Verilog(before).source() == Verilog(after).source()
     assert [c.label for c in before.claims] == [c.label for c in after.claims]
     assert expand(text) == text
 
 
 def test_four_stages_include_bubbles_stalls_and_a_real_zero_command():
-    model = compile_example(COMMANDS)
+    model = compile_text(COMMANDS, base_dir=CPU.parent)
     assert challenge(model).status == "unique"
     machine = Machine(model)
 
@@ -66,7 +62,8 @@ def test_four_stages_include_bubbles_stalls_and_a_real_zero_command():
 
 
 def test_simultaneous_updates_read_old_values():
-    model = compile_example("""This specification describes a swap.
+    model = compile_text(
+        """This specification describes a swap.
     Use "patterns/staged_execution.english" for this behavior.
     Process each one-bit command through read and execute.
     Use one-bit word addresses starting at one.
@@ -75,7 +72,9 @@ def test_simultaneous_updates_read_old_values():
     The right side starts at two and holds two bits.
     If the command is one, set the left side to the right side.
     If the command is one, set the right side to the left side.
-    """)
+    """,
+        base_dir=CPU.parent,
+    )
     machine = Machine(model)
     inputs = {"pipeline_is_stalled": False, "incoming_command": 1}
     machine.step(inputs)
@@ -86,7 +85,7 @@ def test_simultaneous_updates_read_old_values():
 
 def test_conflicting_effects_fail_instead_of_hiding_a_write():
     source = COMMANDS + "If the command is zero, add three to the balance."
-    result = prove(compile_example(source))
+    result = prove(compile_text(source, base_dir=CPU.parent))
     assert result.status == "refuted"
     assert "the first effect must not be enabled" in result.counterexample[-1].failures[0]
 
@@ -108,7 +107,7 @@ def stream(reads, size, lanes):
     "reads,size,lanes", [(1, 1, 1), (1, 2, 2), (2, 3, 1), (3, 4, 2), (4, 8, 4)]
 )
 def test_asymmetric_streams_have_complete_reachable_claims(reads, size, lanes):
-    model = compile_example(stream(reads, size, lanes))
+    model = compile_text(stream(reads, size, lanes), base_dir=FETCH.parent)
     assert model.initial()["playback_pointer"] == 15
     result = prove(model)
     assert result.status == "proved" and not result.missing(model)
@@ -116,7 +115,7 @@ def test_asymmetric_streams_have_complete_reachable_claims(reads, size, lanes):
 
 
 def test_three_ports_stop_at_first_gap_and_reuse_slots_freed_on_the_edge():
-    machine = Machine(compile_example(stream(3, 3, 2)))
+    machine = Machine(compile_text(stream(3, 3, 2), base_dir=FETCH.parent))
 
     def step(second_ready, capacity):
         frame = machine.step(
@@ -149,8 +148,9 @@ def test_three_ports_stop_at_first_gap_and_reuse_slots_freed_on_the_edge():
 
 
 def test_an_author_can_add_an_independent_claim_and_get_a_failure():
-    model = compile_example(
-        FETCH + "Whenever the first port is ready, the first read must be accepted."
+    model = compile_text(
+        FETCH.read_text() + "Whenever the first port is ready, the first read must be accepted.",
+        base_dir=FETCH.parent,
     )
     result = prove(model)
     assert result.status == "refuted"
@@ -158,7 +158,7 @@ def test_an_author_can_add_an_independent_claim_and_get_a_failure():
 
 
 @pytest.mark.parametrize(
-    ("source", "before", "after", "detail"),
+    ("path", "before", "after", "detail"),
     [
         (CPU, "decode, and execute", "execute, and execute", "distinct"),
         (CPU, "255, add", "256, add", "fit"),
@@ -174,10 +174,10 @@ def test_an_author_can_add_an_independent_claim_and_get_a_failure():
         (FETCH, "two per cycle", "five per cycle", "from 1 to 4"),
     ],
 )
-def test_invalid_contracts_report_the_original_location(source, before, after, detail):
-    edited = source.replace(before, after)
+def test_invalid_contracts_report_the_original_location(path, before, after, detail):
+    edited = path.read_text().replace(before, after)
     with pytest.raises(SpecError, match=detail) as caught:
-        compile_example(edited)
+        compile_text(edited, base_dir=path.parent)
     assert 0 < caught.value.at.line <= len(edited.splitlines())
 
 
@@ -187,7 +187,7 @@ def test_review_puts_author_requirements_first_and_preserves_export_order(tmp_pa
     from html import unescape
 
     path = tmp_path / "review.html"
-    assert main(["prove", "examples/accumulator.english", "--strict", "--report", str(path)]) == 0
+    assert main(["prove", str(CPU), "--strict", "--report", str(path)]) == 0
     html = path.read_text()
     assert "<details open><summary>Read the original specification" in html
     assert html.index("What behavior do we want?") < html.index("What changes in a step?")

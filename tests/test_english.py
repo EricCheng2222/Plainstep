@@ -16,7 +16,7 @@ HEADER = "This specification describes a small controller.\n"
 
 @pytest.mark.parametrize("name", ["buffer", "counter", "publication", "crossing"])
 def test_proved_english_models(name, tmp_path):
-    model = load(f"examples/{name}.english")
+    model = load(f"examples/{name}/src/{name}.english")
     result = prove(model, depth=12)
     assert result.status == "proved"
     assert not result.missing(model)
@@ -27,8 +27,8 @@ def test_proved_english_models(name, tmp_path):
 
 
 def test_english_model_matches_manual_trace():
-    m = load("examples/buffer.english")
-    with open("examples/buffer.jsonl") as stream:
+    m = load("examples/buffer/src/buffer.english")
+    with open("examples/buffer/src/buffer.jsonl") as stream:
         frames = list(replay(m, stream))
     assert [f.next["stored_word"] for f in frames] == [42, 42, 91, 91]
     assert not any(f.failures for f in frames)
@@ -36,7 +36,7 @@ def test_english_model_matches_manual_trace():
 
 
 def test_english_refutation_and_fix():
-    text = Path("examples/overflow.english").read_text()
+    text = Path("examples/overflow/src/overflow.english").read_text()
     result = prove(compile_text(text))
     assert result.status == "refuted"
     assert result.counterexample[-1].step == 3
@@ -62,7 +62,7 @@ def test_observation_is_distinct_from_update():
 
 
 def test_english_chained_rule_semantics():
-    m = load("examples/publication.english")
+    m = load("examples/publication/src/publication.english")
     sm = Machine(m)
 
     def advance(submit=False, revise=False, approve=False):
@@ -84,7 +84,7 @@ def test_english_chained_rule_semantics():
 
 
 def test_readback_and_cli(tmp_path, capsys):
-    name = "examples/crossing.english"
+    name = "examples/crossing/src/crossing.english"
     assert main(["explain", name]) == 0
     text = capsys.readouterr().out
     assert "from t through t + 1, inclusive" in text

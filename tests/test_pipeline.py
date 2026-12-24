@@ -10,6 +10,9 @@ from plainstep.proof import prove
 from plainstep.runtime import Machine
 from plainstep.symbolic import unroll
 
+SPEC = Path("examples/pipeline/src/accumulator.english")
+REFERENCE = SPEC.with_name("pipeline.english")
+
 
 def related(new, old):
     # The original decode stage split one byte into an addend and a jump flag.
@@ -28,7 +31,7 @@ def related(new, old):
 
 
 def test_pipeline_preserves_cycle_by_cycle_behavior():
-    high, low = load("examples/accumulator.english"), load("examples/pipeline.english")
+    high, low = load(SPEC), load(REFERENCE)
     assert not high.assumptions and not low.assumptions
     assert z3.is_true(z3.simplify(related(high.initial(), low.initial())))
 
@@ -48,8 +51,8 @@ def test_pipeline_preserves_cycle_by_cycle_behavior():
 
 
 def test_pipeline_replays_the_original_external_trace():
-    machine = Machine(load("examples/accumulator.english"))
-    for row in Path("examples/pipeline.jsonl").read_text().splitlines():
+    machine = Machine(load(SPEC))
+    for row in REFERENCE.with_suffix(".jsonl").read_text().splitlines():
         trace = json.loads(row)
         frame = machine.step(trace["inputs"])
         assert frame.outputs == trace["outputs"]
@@ -57,12 +60,13 @@ def test_pipeline_replays_the_original_external_trace():
 
 
 def test_written_policy_can_be_consistent_but_disagree_with_the_original():
-    source = Path("examples/accumulator.english").read_text()
+    source = SPEC.read_text()
     mutant = compile_text(
-        source.replace("add the instruction", "add the instruction plus one"), base_dir="examples"
+        source.replace("add the instruction", "add the instruction plus one"),
+        base_dir=SPEC.parent,
     )
     assert prove(mutant).status == "proved"
-    wrong, original = Machine(mutant), Machine(load("examples/pipeline.english"))
+    wrong, original = Machine(mutant), Machine(load(REFERENCE))
     inputs = {"pipeline_is_stalled": False, "incoming_instruction": 3}
     for _ in range(4):
         lhs, rhs = wrong.step(inputs), original.step(inputs)

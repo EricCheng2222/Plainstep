@@ -7,15 +7,15 @@ Use `plainstep dv` to generate executable tests for a block or an entire [hierar
 | Can a legal input sequence violate a written claim? | `prove` checks the IR by induction. A failing trace can become a regression test. |
 | Does this implementation match the IR? | `compile --verified` checks the selected target under its [source or RTL assumptions](verification.md). |
 | Does the compiled design give the expected answers on these cycles? | `dv --run` drives a simulator and compares each output and state field with a reference trace. |
-| Do blocks agree across their interface? | [The APB pair](../examples/apb/run.py) connects two DUTs. A separate register model checks the bus and end-to-end results. |
+| Do blocks agree across their interface? | [The APB pair](../examples/apb/src/run.py) connects two DUTs. A separate register model checks the bus and end-to-end results. |
 
 ## First run
 
 From the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/) and Icarus Verilog installed, try
 
 ```sh
-spec=examples/APB_master.english
-uv run plainstep dv "$spec" --trace examples/APB_master.jsonl \
+spec=examples/apb/src/APB_master.english
+uv run plainstep dv "$spec" --trace examples/apb/src/APB_master.jsonl \
   --goals --cycles 1000 --seed 42 --strict --run icarus --waves
 ```
 
@@ -24,11 +24,11 @@ Open `build/dv/ApbMaster/ApbMaster.dv.json`. Each case starts from reset. The su
 To exercise the actual master and slave instances in the generated hierarchy, use
 
 ```sh
-uv run plainstep dv examples/APB_system.english --trace examples/APB_system.jsonl \
+uv run plainstep dv examples/apb/src/APB_system.english --trace examples/apb/src/APB_system.jsonl \
   --strict --run icarus --waves
 ```
 
-The system trace contains the external request and peripheral readiness. The connected blocks determine all eight APB wires. The [transaction model](../examples/apb/transactions.py) supplies the expected response and pre-edge register values. The [separate pair benches](../examples/apb/README.md) also compare each internal bus pin. Keep the JSON report with its component source hashes.
+The system trace contains the external request and peripheral readiness. The connected blocks determine all eight APB wires. The [transaction model](../examples/apb/src/transactions.py) supplies the expected response and pre-edge register values. The [separate pair benches](../examples/apb/README.md) also compare each internal bus pin. Keep the JSON report with its component source hashes.
 
 Omit `--run icarus --waves` to generate both benches, the monitor, the designs and the vectors with just Python and Z3. The report will say `generated`. Use a fresh `-o DIR` per regression or read the file list in the manifest. Unrelated files from earlier runs are left in place.
 
@@ -62,7 +62,7 @@ Plainstep checks `--systemc-home PREFIX` first, then `SYSTEMC_HOME`. The prefix 
 - `--strict` fails when any declared cover or requirement trigger has zero hits across the cases. These counts measure scenario coverage. They do not measure code, toggle, cross or exhaustive state coverage. A pending obligation at the end of a case appears in `pending_at_end`. Its deadline has yet to expire and it cannot carry into another case.
 - `--waves` requests per-engine VCD files. `--timeout N` allows N seconds per simulator build or execution, default 120.
 
-The reference is the Plainstep interpreter. A generated bench checks that the device under test (DUT) agrees with it. They share the same source specification. For independent evidence about intent, add expected observations from a separate model, as in [transactions.py](../examples/apb/transactions.py).
+The reference is the Plainstep interpreter. A generated bench checks that the device under test (DUT) agrees with it. They share the same source specification. For independent evidence about intent, add expected observations from a separate model, as in [transactions.py](../examples/apb/src/transactions.py).
 
 ## Files and timing
 
@@ -86,25 +86,25 @@ For RTL runs the runner compares the monitor's final counts with reference count
 
 ### Run the checked-in testbench without Python
 
-The [generated slave tests](../examples/dv) use the [29-cycle slave trace](../examples/APB_slave.jsonl). From the repository root, the following commands run the checked-in RTL, monitor and scoreboard without invoking Plainstep.
+The [generated slave tests](../examples/apb/output/dv) use the [29-cycle slave trace](../examples/apb/src/APB_slave.jsonl). From the repository root, the following commands run the checked-in RTL, monitor and scoreboard without invoking Plainstep.
 
 ```sh
 mkdir -p build
-iverilog -g2012 -s ps_ApbSlave_tb -o build/slave-sim examples/verilog/ApbSlave.v \
-  examples/dv/ApbSlave_monitor.sv examples/dv/ApbSlave_tb.sv
-(cd examples/dv && vvp ../../build/slave-sim)
+iverilog -g2012 -s ps_ApbSlave_tb -o build/slave-sim examples/apb/output/ApbSlave.v \
+  examples/apb/output/dv/ApbSlave_monitor.sv examples/apb/output/dv/ApbSlave_tb.sv
+(cd examples/apb/output/dv && vvp ../../../../build/slave-sim)
 ```
 
-Expect `PLAINSTEP PASS ApbSlave 29` and a `PLAINSTEP HIT ApbSlave` line for each goal. The [SystemC driver](../examples/dv/ApbSlave_tb.cpp) reads the same file. Give the C++ compiler `-Iexamples/systemc` and the installation's include and library flags, link with `-lsystemc`, then run the executable from `examples/dv`.
+Expect `PLAINSTEP PASS ApbSlave 29` and a `PLAINSTEP HIT ApbSlave` line for each goal. The [SystemC driver](../examples/apb/output/dv/ApbSlave_tb.cpp) reads the same file. Give the C++ compiler `-Iexamples/apb/output` and the installation's include and library flags, link with `-lsystemc`, then run the executable from `examples/apb/output/dv`.
 
 ## Exercise another implementation
 
 Use only trusted sources. `--run` compiles and executes supplied code in a temporary directory with the user's permissions. A self-contained wrapper must present the same module or class name, data types, reset contract and observable state as the generated design.
 
 ```sh
-uv run plainstep dv examples/APB_slave.english \
-  --trace examples/APB_slave.jsonl --strict --run both \
-  --rtl examples/verilog/ApbSlave.v --systemc examples/systemc/ApbSlave.hpp \
+uv run plainstep dv examples/apb/src/APB_slave.english \
+  --trace examples/apb/src/APB_slave.jsonl --strict --run both \
+  --rtl examples/apb/output/ApbSlave.v --systemc examples/apb/output/ApbSlave.hpp \
   --waves -o build/slave-replay
 ```
 
@@ -113,7 +113,7 @@ The runner stages each supplied file under its canonical name without overwritin
 ## Reproduce a failure
 
 ```sh
-uv run plainstep dv examples/overflow.english --goals --cycles 0 --run icarus --waves
+uv run plainstep dv examples/overflow/src/overflow.english --goals --cycles 0 --run icarus --waves
 ```
 
 This intentionally exits with status 1. The counter wraps on the fourth pulse. Even an implementation that exactly follows this faulty rule violates the stated requirement. Review the failing trace and simulator log to decide which part of the specification needs to change.

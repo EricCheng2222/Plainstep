@@ -16,9 +16,11 @@ pytestmark = pytest.mark.skipif(not shutil.which("cc"), reason="requires a C11 c
 
 
 def test_checked_in_example_matches_generator(tmp_path):
-    paths = emit(load("examples/counter.english"), tmp_path, target="c")
+    paths = emit(load("examples/counter/src/counter.english"), tmp_path, target="c")
     for generated in paths:
-        assert generated.read_text() == (Path("examples/c") / generated.name).read_text()
+        assert (
+            generated.read_text() == (Path("examples/counter/output") / generated.name).read_text()
+        )
 
 
 def build(model, folder, custom=None):
@@ -49,7 +51,7 @@ def build(model, folder, custom=None):
     "name", ["buffer", "crossing", "counter", "overflow", "incomplete", "publication"]
 )
 def test_compiled_english(name, tmp_path):
-    m = load(f"examples/{name}.english")
+    m = load(f"examples/{name}/src/{name}.english")
     exe = build(m, tmp_path)
     source = tmp_path / f"{m.name}.c"
     comparison = compare_c(m, source)
@@ -59,13 +61,24 @@ def test_compiled_english(name, tmp_path):
     if name == "buffer":
         data = "1 0 42\n1 0 91\n1 1 91\n0 1 0\n"
         proc = subprocess.run([exe], input=data, text=True, capture_output=True, check=True)
-        expected = list(replay(m, Path("examples/buffer.jsonl").read_text().splitlines()))
+        expected = list(
+            replay(m, Path("examples/buffer/src/buffer.jsonl").read_text().splitlines())
+        )
         assert list(replay(m, proc.stdout.splitlines())) == expected
 
 
 def test_handwritten_c_and_cli(tmp_path):
-    assert main(["compare-c", "examples/buffer.english", "examples/implementations/buffer.c"]) == 0
-    spec = "examples/counter.english"
+    assert (
+        main(
+            [
+                "compare-c",
+                "examples/buffer/src/buffer.english",
+                "examples/buffer/src/implementations/buffer.c",
+            ]
+        )
+        == 0
+    )
+    spec = "examples/counter/src/counter.english"
     assert main(["compile", spec, "--target", "c", "-o", str(tmp_path)]) == 0
     assert {p.name for p in tmp_path.iterdir()} == {
         "VisitorCounter.h",
@@ -101,7 +114,7 @@ def test_handwritten_c_and_cli(tmp_path):
     "line", ["1 1", "1", "1 0 0", "2 0", "-1 0", "true 0", "18446744073709551616 0", "9" * 5000]
 )
 def test_rejects_malformed_rows(line, tmp_path):
-    exe = build(load("examples/counter.english"), tmp_path)
+    exe = build(load("examples/counter/src/counter.english"), tmp_path)
     p = subprocess.run(
         [exe], input="1 0\n" + line + "\n", capture_output=True, text=True, check=False
     )
@@ -130,7 +143,7 @@ def test_rejection_preserves_destinations_and_allows_inplace_update(tmp_path):
         return 0;
     }
     """
-    exe = build(load("examples/counter.english"), tmp_path, src)
+    exe = build(load("examples/counter/src/counter.english"), tmp_path, src)
     subprocess.run([exe], check=True)
 
 
@@ -218,10 +231,10 @@ def test_no_inputs_wide_output_and_no_outputs(tmp_path):
     assert compare_c(m, tmp_path / "Wide.c").status == "exhaustive"
 
 
-@pytest.mark.parametrize("name", ["dual_fetch", "synthesis/dispatch", "synthesis/equal_share"])
+@pytest.mark.parametrize("name", ["dual_fetch", "dispatch", "equal_share"])
 def test_compiled_trace(name, tmp_path):
-    model = load(f"examples/{name}.english")
-    with open(f"examples/{name}.jsonl") as stream:
+    model = load(f"examples/{name}/src/{name}.english")
+    with open(f"examples/{name}/src/{name}.jsonl") as stream:
         frames = list(replay(model, stream))
     rows = [
         " ".join(str(s.type.encode(frame.inputs[s.name])) for s in model.inputs) for frame in frames

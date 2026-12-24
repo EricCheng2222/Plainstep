@@ -1,0 +1,2 @@
+CHECKED clock structure — 2 clock(s), 3 register bit(s), 1 recognized crossing(s)
+source_level (src_clk) -> first_stage (dst_clk) -> observed (dst_clk)
