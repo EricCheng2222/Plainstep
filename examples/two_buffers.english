@@ -1,0 +1,21 @@
+This specification describes a two-stage buffer.
+Its purpose is to let a sender get two words ahead of a stalled receiver.
+
+Include "buffer.english" as the buffer.
+The system contains a buffer called upstream.
+The system contains a buffer called downstream.
+Both components share the same clock and reset.
+
+Connect "a word is available" of the upstream to "the sender is offering a word" of the downstream.
+Connect the outgoing word of the upstream to the incoming word of the downstream.
+Connect "the sender can proceed" of the downstream to "the receiver is ready" of the upstream.
+
+Expose "the sender is offering a word" of the upstream.
+Expose the incoming word of the upstream.
+Expose "the sender can proceed" of the upstream.
+Expose "the receiver is ready" of the downstream.
+Expose "a word is available" of the downstream.
+Expose the outgoing word of the downstream.
+
+Whenever the receiver is ready, the sender must be able to proceed.
+Show an example where a word is available and the sender cannot proceed.

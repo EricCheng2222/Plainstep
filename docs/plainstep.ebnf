@@ -10,11 +10,31 @@
    Matching is case insensitive. Blank lines do not delimit blocks.
    A # comment runs to the end of its line. *)
 
-document = title, [ purpose ], ( stream | pipeline | sentence, { sentence } ) ;
+document = title, [ purpose ], ( composition | block, { interface } ) ;
+block = stream | pipeline | sentence, { sentence } ;
 title = "This specification describes", phrase, "." ;
 purpose = "Its purpose is", prose, "." ;
 sentence = declaration | definition | transition | claim | preference
          | group | each | count_bound ;
+
+(* A file declares one component. Names introduced by Include are local.
+   With no includes or inline definitions, a unique sibling file can supply
+   each name. A period inside a quoted file path belongs to the filename. *)
+composition = { connection_rule }, instance, { connection_rule | instance },
+              { inline_definition } ;
+connection_rule = include | clock | connect | expose | interface | claim ;
+include = "Include", '"', relative_path, '"', [ "as", phrase ], "." ;
+relative_path = ? project-local path ending in .english relative to this file ? ;
+instance = "The system contains", phrase, "called", item_name, "." ;
+clock = ( "All" | "Both" ), "components share the same clock and reset." ;
+connect = "Connect", endpoint, "to", endpoint, "." ;
+expose = "Expose", endpoint, [ "as", phrase ], "." ;
+endpoint = ( pin | '"', pin, '"' | [ "the" ], phrase, "interface" ),
+           "of", [ "the" ], item_name ;
+pin = [ "whether" ], phrase ;
+interface = "The", phrase, "interface carries", pin, { ",", pin },
+            [ [ "," ], "and", pin ], "." ;
+inline_definition = "The definition of", phrase, "follows.", document, "End of definition." ;
 
 (* A stream or pipeline introduces its own vocabulary. Each expands into
    ordinary declarations, definitions, transitions, checks and covers. *)

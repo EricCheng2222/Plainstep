@@ -1,0 +1,20 @@
+This specification describes an APB subsystem.
+Its purpose is to serve requests through one APB master and one register peripheral.
+
+Include "APB_master.english" as the APB master.
+Include "APB_slave.english" as the APB slave.
+
+The system contains an APB master called controller.
+The system contains an APB slave called peripheral.
+Both components share the same clock and reset.
+
+Connect the APB interface of the controller to the APB interface of the peripheral.
+Expose the request interface of the controller.
+Expose the wait control interface of the peripheral.
+Expose the control register of the peripheral.
+Expose the scratch register of the peripheral.
+
+Whenever the response is an error, the control register must stay the same.
+Whenever the response is an error, the scratch register must stay the same.
+Whenever the response is an error, the read result must equal zero.
+Show an example where a response is valid and a request is valid.

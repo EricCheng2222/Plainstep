@@ -90,4 +90,6 @@ def synthesize(rows, capture=False):
         ties=len(ties),
         hard_alternative=_alternative(contract, strategy, tied=False),
         tied_alternative=_alternative(contract, strategy, tied=True),
+        policy_symbols=tuple(d.name for d in contract.decisions)
+        + tuple(s.name for s in model.states[len(contract.model.states) :]),
     )

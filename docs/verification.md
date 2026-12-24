@@ -1,6 +1,22 @@
 # Verified builds and hardware review
 
-A regular `compile` type-checks the document and certifies any synthesized policy. Use `--verified` when you want to check the generated files before replacing an earlier build.
+## Check while writing
+
+`plainstep check FILE` resolves the complete hierarchy, then checks safety and ambiguity. A type error, missing wire, duplicate driver or combinational loop stops the compiler before proof. Once the design is well formed, the checker reports contradictions, refuted requirements and alternative legal decisions. A gap includes an input and the two possible answers. Missing checks and `UNKNOWN` also return a nonzero status.
+
+```sh
+plainstep check examples/APB_system.english --strict
+plainstep check examples/incomplete.english
+plainstep check examples/overflow.english
+```
+
+The last two commands deliberately fail. The lamp has two permitted outputs with the button released. The counter violates an obligation at step 3. Use `--syntax-only` to stop after elaboration and type checking. Use `--strict` to require a witness for every trigger and scenario. Increase `--depth` or the per-query `--timeout` in milliseconds for larger designs.
+
+A regular `compile` also diagnoses model issues. It reports gaps as warnings so partial specifications can still produce simulation models. On a composed design, an inconsistent environment or a failed or inconclusive safety proof stops code generation. Requirements on driven inputs are checked as part of system safety. See [composition](composition.md) for the assumption rules.
+
+## Check the generated files
+
+Use `--verified` to check the selected implementation before replacing an earlier build. Add `--challenge` to make a gap or inconclusive uniqueness check block publication.
 
 ```sh
 spec=examples/synthesis/arbiter.english
@@ -19,6 +35,8 @@ The build proves the IR safety checks by induction, requires a witness for every
 | `all` | Default. Run Python, C, SystemC and Verilog checks and compare the JSON IR. Requires Yosys and CBMC. |
 
 Open `build/FairArbiter.review.html` offline. `FairArbiter.proof.json` lists the checked files, SHA-256 hashes, obligations and assumptions. Check the hashes before reusing old evidence. A later plain compile or hand edit can change the files. The manifest is unsigned. The proofs cover supported source semantics, excluding compiled binaries, technology mapping and physical timing.
+
+For a composed system, the review shows driver, receiver and type for each internal wire. The manifest records transitive source hashes in `dependencies` using paths relative to the root specification. A changed child invalidates the build. The check concerns the linked transition system under its stated environment. A child used in a different system may have a different set of legal inputs.
 
 Replay a query file with `z3 build/FairArbiter.rtl.smt2`. Read the expected answers in the comments. A feasible context should return `sat`, and a search for a violation should return `unsat`. The build also exports model, policy, step, Python and SystemC queries when applicable, and a C harness for CBMC. See [formal semantics](semantics.md).
 

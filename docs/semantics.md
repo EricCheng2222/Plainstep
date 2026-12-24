@@ -10,6 +10,14 @@ A software step is a call with an explicit state argument. On a clocked device t
 
 Booleans, unsigned words and enumeration values have disjoint types. Unsigned operations use arithmetic modulo 2ⁿ at each n-bit operation. Integers never silently widen. The verifier constrains unused enum bit patterns out of the domain. Every branch returns a value of the exact destination type.
 
+## Composed steps
+
+A [composition](composition.md) takes the product of the child state spaces. Its reset tuple contains the reset value of each instance, including repeated instances of the same definition. The compiler substitutes each input with its external pin or the unique driving output. Combinational dependencies must admit a topological order after substitution. Current registers are sources in that order. All next registers take effect together.
+
+The combined assumptions contain the parent input constraints and every child assumption that depends only on external inputs and constants. If a child assumption depends on a connected input, even through a local expression, the compiler promotes that whole predicate to a safety requirement. This prevents a violation on a wire from excluding the failing transition. Ordinary child checks, deadline monitors and coverage goals are retained per instance. A witness that existed for an isolated child may disappear after wiring.
+
+The ambiguity challenge reopens child outputs, including private wires. For a synthesized child, a certificate establishes the selected policy on its legal environment. The parent checks that environment and recomputes certified decisions on the alternative wires. Independent explicit outputs and state updates remain open. An unresolved tie in an imported policy fails the default challenge conservatively, even when the parent may restrict its inputs further. `--requirements-only` reopens the decisions as well. A portable expansion preserves the chosen behavior and claims. Use the original sources to retain synthesis priorities and certificates.
+
 ## What is proved
 
 For a fixed spec, the safety predicate P at a step is the conjunction of all checks.

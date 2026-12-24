@@ -17,7 +17,13 @@ Use words joined by spaces or hyphens for names. Repeat the same phrase includin
 
 ## Choose the level of detail
 
-After the title and optional purpose, choose an ordered stream, a pipeline or a collection of declarations and rules. In the last form, explicit definitions and decisions left to the compiler can coexist. Run `plainstep expand FILE` to see the complete deterministic rules or save them as another compilable document. Run `plainstep explain FILE` for the typed model's interpretation. Both commands leave the source intact.
+After the title and optional purpose, choose a composition, an ordered stream, a pipeline or a collection of declarations and rules. In the last form, explicit definitions and decisions left to the compiler can coexist. Run `plainstep expand FILE` to see the complete deterministic rules or save them as another compilable document. Run `plainstep explain FILE` for the typed model's interpretation. Both commands leave the source intact.
+
+### Composing components
+
+`Include "buffer.english" as the buffer.` makes a component available in this document. `The system contains a buffer called upstream.` creates one instance. Add another instance, `Connect` their ports, and `Expose` the signals seen by the caller. `Both components share the same clock and reset.` declares one synchronous domain. See [two buffers](../examples/two_buffers.english) and [the full composition grammar and examples](composition.md).
+
+Use `plainstep tree FILE --wires` to inspect directions. Run `plainstep check FILE` while writing to catch wiring, safety and ambiguity problems. A quoted path preserves its spelling and may contain periods. A quoted endpoint names an existing phrase, such as `"the sender can proceed"`.
 
 ### Ordered streams
 

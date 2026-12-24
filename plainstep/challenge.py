@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 
 import z3
 
-from .ir import Expr, Signal, SpecError
+from .ir import BOOL, Claim, Expr, Signal, SpecError
 from .proof import prove
 from .reading import Reading
 from .runtime import Frame, Machine
@@ -99,6 +99,10 @@ def _alternative(model, frame):
 
 def challenge(model, depth=12, timeout_ms=5000, *, proof=None):
     """Check uniqueness over arbitrary safe transitions, then seek a reachable gap."""
+    if model.instances:
+        # Otherwise a producer's equation would fix its private wire even
+        # while we ask whether the *requirements* actually determine it.
+        model = replace(model, outputs=model.outputs + model.internal_outputs)
     _check_scope(model)
     if proof is None:
         proof = prove(model, depth, timeout_ms)
@@ -224,6 +228,19 @@ def _temporal(model, timeout_ms):
     )
 
 
+def _with_policies(document):
+    """Recompute certified choices on the alternative wires, leaving ordinary IP open."""
+    model = document.model
+    rules = []
+    for op, equations in (("ref", model.equations), ("next", model.updates)):
+        for eq in equations:
+            if eq.name in document.policy_symbols:
+                lhs = Expr(op, eq.at, value=eq.name, type=eq.expr.type)
+                same = Expr("eq", eq.at, (lhs, eq.expr), type=BOOL)
+                rules.append(Claim("require", f"Certified decision {eq.name}", same, eq.at))
+    return replace(model, claims=model.claims + tuple(rules))
+
+
 def challenge_document(document, depth=12, timeout_ms=5000, *, proof=None, requirements_only=False):
     """Preserve the boundary between an author's choices and synthesized memory."""
     if document.synthesis is None:
@@ -232,6 +249,18 @@ def challenge_document(document, depth=12, timeout_ms=5000, *, proof=None, requi
         proof = prove(document.model, depth, timeout_ms)
     if proof.status != "proved":
         return Challenge("unknown", "First establish safety. " + proof.summary(document.model))
+    if document.model.instances:
+        if document.ties:
+            return Challenge(
+                "gap",
+                f"Included controllers have {document.ties} unresolved ties when checked independently.\n"
+                + document.synthesis,
+            )
+        model = document.model if requirements_only else _with_policies(document)
+        result = challenge(model, depth, timeout_ms, proof=proof)
+        if not requirements_only:
+            result.message += " This includes the certified component policies."
+        return result
     if document.tied_alternative:
         return Challenge(
             "gap",

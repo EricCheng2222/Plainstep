@@ -65,7 +65,10 @@ class Rules:
 
 
 def expand_sentences(source: str) -> list[Sentence]:
-    rows = list(_sentences(source))
+    return lower_sentences(list(_sentences(source)))
+
+
+def lower_sentences(rows: list[Sentence]) -> list[Sentence]:
     start = 1
     if len(rows) > 1 and rows[1][1].lower().startswith("its purpose is "):
         start += 1
@@ -87,11 +90,11 @@ def expand_sentences(source: str) -> list[Sentence]:
     return rows[:start] + rules.lines
 
 
-def expand(source: str) -> str:
+def expand(source: str, *, base_dir=None) -> str:
     """A printable, re-compilable view of the elaborated English specification."""
     from .compiler import compile_document
 
-    text = compile_document(source).expanded
+    text = compile_document(source, base_dir=base_dir).expanded
     if text is None:
         raise SpecError("expand requires an English specification")
     return text

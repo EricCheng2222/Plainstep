@@ -85,6 +85,7 @@ class Parsed:
     updates: list[Equation] = field(default_factory=list)
     claims: list[Claim] = field(default_factory=list)
     phrases: dict[str, str] = field(default_factory=dict)
+    opposites: dict[str, str] = field(default_factory=dict)
 
 
 class Parser:

@@ -46,8 +46,11 @@ def _number(text):
 def _sentences(source):
     # Comments are blanked to preserve source positions in diagnostics.
     text = re.sub(r"#[^\n]*", lambda m: " " * len(m[0]), source)
-    for m in re.finditer(r"[^.]*\.|[^.]+$", text):
-        sentence = m.group().strip()
+    # The full stop in an included filename is part of the path. Mask quoted
+    # spans only while finding sentence boundaries, retaining source offsets.
+    boundaries = re.sub(r'"[^"\n]*"', lambda m: "x" * len(m[0]), text)
+    for m in re.finditer(r"[^.]*\.|[^.]+$", boundaries):
+        sentence = text[m.start() : m.end()].strip()
         if not sentence:
             continue
         pos = m.start() + len(m.group()) - len(m.group().lstrip())
@@ -56,7 +59,11 @@ def _sentences(source):
             raise SpecError("finish the sentence with a period", at)
         if sentence == ".":
             raise SpecError("empty sentence", at)
-        yield at, re.sub(r"\s*,\s*", ", ", " ".join(sentence[:-1].split())).strip()
+        normalized = re.sub(r"\s*,\s*", ", ", " ".join(sentence[:-1].split())).strip()
+        if path := re.match(r'include\s+("[^"\n]*")', sentence, re.I):
+            # English whitespace normalization must not select a different file.
+            normalized = re.sub(r'"[^"]*"', lambda _: path[1], normalized, count=1)
+        yield at, normalized
 
 
 def _stem(phrase):
@@ -149,6 +156,7 @@ class English:
                 self.error("opposite properties must differ")
             alternatives[opposite] = False
             alternatives["not " + opposite] = True
+            self.parsed.opposites[key] = opposite
         for pred, polarity in alternatives.items():
             form = subject + " is " + pred
             if form != fact and form in self.symbols:

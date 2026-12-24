@@ -1,0 +1,21 @@
+This specification describes a four-stage buffer.
+Its purpose is to build a four-word pipeline from two copies of a two-stage design.
+
+Include "two_buffers.english" as a buffer pair.
+The system contains a buffer pair called first.
+The system contains a buffer pair called second.
+Both components share the same clock and reset.
+
+Connect "a word is available" of the first to "the sender is offering a word" of the second.
+Connect the outgoing word of the first to the incoming word of the second.
+Connect "the sender can proceed" of the second to "the receiver is ready" of the first.
+
+Expose "the sender is offering a word" of the first.
+Expose the incoming word of the first.
+Expose "the sender can proceed" of the first.
+Expose "the receiver is ready" of the second.
+Expose "a word is available" of the second.
+Expose the outgoing word of the second.
+
+Whenever the receiver is ready, the sender must be able to proceed.
+Show an example where a word is available and the sender cannot proceed.

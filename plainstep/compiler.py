@@ -1,7 +1,7 @@
 """Resolve names, reject cycles, infer fixed widths, and lower to a typed model."""
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from difflib import get_close_matches
 from pathlib import Path
 
@@ -81,7 +81,10 @@ class Checker:
                 raise SpecError(f"{op} needs an unsigned operand, found {arg.type}", arg.at)
 
         if op == "literal":
-            if type(value) is bool:
+            if expr.type is not None and expr.type.accepts(value):
+                # A linked expression may already contain resolved enum literals.
+                typ = expr.type
+            elif type(value) is bool:
                 typ = BOOL
             elif expected is None:
                 raise WidthNeeded(
@@ -198,6 +201,7 @@ class Checker:
             tuple(updates.values()),
             tuple(claims),
             self.p.phrases,
+            opposites=self.p.opposites,
         )
 
 
@@ -213,20 +217,53 @@ class Compilation:
     # Retain decision-level evidence before hidden deadline state is introduced.
     hard_alternative: str | None = None
     tied_alternative: str | None = None
+    # The synthesized decisions and any memory used by their proven policy.
+    policy_symbols: tuple[str, ...] = ()
+    dependencies: dict[Path, str] = field(default_factory=dict)
+
+    def dependency_hashes(self, spec):
+        """Record the exact transitive inputs by project-relative path."""
+        root = Path(spec).parent.resolve()
+        return {
+            p.relative_to(root).as_posix(): digest
+            for p, digest in sorted(self.dependencies.items())
+        }
+
+    def check_dependencies(self):
+        from hashlib import sha256
+
+        for path, digest in self.dependencies.items():
+            if sha256(path.read_bytes()).hexdigest() != digest:
+                raise SpecError(f"included file {path.name} changed during verification")
 
     @classmethod
     def from_sentences(cls, model, rows, **evidence):
         return cls(model, "".join(f"{sentence}.\n" for _, sentence in rows), **evidence)
 
 
-def compile_document(source: str, *, include_certificate: bool = False) -> Compilation:
+def compile_document(
+    source: str,
+    *,
+    include_certificate: bool = False,
+    base_dir: str | Path | None = None,
+    _stack: tuple[Path, ...] = (),
+    _resolver=None,
+) -> Compilation:
     try:
-        from .behavior import expand_sentences
-        from .english import English
+        from .behavior import lower_sentences
+        from .english import English, _sentences
 
         if not re.match(r"(?:\s|#[^\n]*)*this\b", source, re.I):
             return Compilation(Checker(Parser(source).parse()).build())
-        rows = expand_sentences(source)
+        rows = list(_sentences(source))
+        if any(s.lower().startswith(("the system contains ", "include ")) for _, s in rows):
+            from .composition import compose
+
+            return compose(rows, base_dir, _stack, include_certificate, _resolver)
+        interfaces = [r for r in rows if re.fullmatch(r"the .+ interface carries .+", r[1], re.I)]
+        if interfaces:
+            rows = [r for r in rows if r not in interfaces]
+        rows = lower_sentences(rows)
         if any(
             s.lower().startswith(
                 ("the system chooses ", "the system decides whether ", "the system controls ")
@@ -235,15 +272,24 @@ def compile_document(source: str, *, include_certificate: bool = False) -> Compi
         ):
             from .synthesis import synthesize
 
-            return synthesize(rows, include_certificate)
-        return Compilation.from_sentences(Checker(English(rows).parse()).build(), rows)
+            document = synthesize(rows, include_certificate)
+        else:
+            document = Compilation.from_sentences(Checker(English(rows).parse()).build(), rows)
+        if interfaces:
+            from .composition import declare_interfaces
+
+            return declare_interfaces(document, interfaces)
+        return document
     except RecursionError:
         raise SpecError("expression or dependency chain is too deeply nested") from None
 
 
-def compile_text(source: str) -> Model:
-    return compile_document(source).model
+def compile_text(source: str, *, base_dir: str | Path | None = None) -> Model:
+    return compile_document(source, base_dir=base_dir).model
 
 
 def load(path: str | Path) -> Model:
-    return compile_text(Path(path).read_text(encoding="utf-8"))
+    path = Path(path)
+    return compile_document(
+        path.read_text(encoding="utf-8"), base_dir=path.parent, _stack=(path.resolve(),)
+    ).model

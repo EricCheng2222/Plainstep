@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from typing import Literal
 
 
@@ -101,6 +101,15 @@ class Claim:
 
 
 @dataclass(frozen=True)
+class Instance:
+    """A child and the mapping from its ports to names in the enclosing IR."""
+
+    name: str
+    model: Model
+    bindings: dict[str, str]
+
+
+@dataclass(frozen=True)
 class Model:
     name: str
     intent: str
@@ -113,12 +122,103 @@ class Model:
     updates: tuple[Equation, ...]  # One simultaneous assignment per register.
     claims: tuple[Claim, ...]
     phrases: dict[str, str]  # Identifier to controlled-English terminology.
+    interfaces: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    instances: tuple[Instance, ...] = ()
+    opposites: dict[str, str] = field(default_factory=dict)
 
     def initial(self):
         return {s.name: s.initial for s in self.states}
 
     def to_dict(self):
-        return {"format": "plainstep/1", **asdict(self)}
+        # Equations are already closed over top-level inputs. Keep the physical
+        # port map alongside them without serializing every child tree twice.
+        result = {"format": "plainstep/1", **asdict(replace(self, instances=()))}
+        del result["instances"]
+        if not self.interfaces:
+            del result["interfaces"]
+        if not self.opposites:
+            del result["opposites"]
+        if self.instances:
+
+            def bindings(module):
+                return [
+                    dict(name=i.name, model=i.model.name, bindings=i.bindings)
+                    for i in module.instances
+                ]
+
+            result["instances"] = bindings(self)
+            result["components"] = [
+                dict(
+                    name=m.name,
+                    inputs=[s.name for s in m.inputs],
+                    outputs=[s.name for s in m.outputs],
+                    states=[s.name for s in m.states],
+                    interfaces=m.interfaces,
+                    instances=bindings(m),
+                )
+                for m in self.modules()
+                if m is not self
+            ]
+        return result
+
+    def modules(self):
+        """Reachable module definitions, dependencies before their users."""
+        seen = {}
+
+        def visit(model):
+            if model.name in seen:
+                if seen[model.name] != model:
+                    raise SpecError(f"conflicting component definitions named {model.name}")
+                return
+            for item in model.instances:
+                visit(item.model)
+            if model.name in seen:
+                raise SpecError(f"component and enclosing system both named {model.name}")
+            seen[model.name] = model
+
+        visit(self)
+        return tuple(seen.values())
+
+    @property
+    def internal_outputs(self):
+        """Child outputs still subject to the contract inside a closed system."""
+        public = {s.name for s in self.outputs}
+        hidden = []
+        for child in self.instances:
+            for s in child.model.outputs + child.model.internal_outputs:
+                key = child.bindings.get(s.name, f"{child.name}_{s.name}")
+                if key not in public:
+                    hidden.append(replace(s, name=key))
+        return tuple(hidden)
+
+    def output_drivers(self):
+        """In a structural module, a public output is a child port or a state tap."""
+        ports = {i.bindings[s.name] for i in self.instances for s in i.model.outputs}
+        equations = {e.name: e.expr for e in self.equations}
+        return {
+            s.name: s.name if s.name in ports else equations[s.name].value for s in self.outputs
+        }
+
+    def connections(self):
+        """Return each immediate connection with the direction resolved."""
+        drivers = {
+            child.bindings[s.name]: f"{child.name}.{s.name}"
+            for child in self.instances
+            for s in child.model.outputs + child.model.states
+        }
+        for child in self.instances:
+            for pin in child.model.inputs:
+                if source := drivers.get(child.bindings[pin.name]):
+                    yield source, f"{child.name}.{pin.name}", pin.type
+
+    def state_paths(self):
+        if not self.instances:
+            return {s.name: s.name for s in self.states}
+        return {
+            i.bindings[key]: f"{i.name}.{path}"
+            for i in self.instances
+            for key, path in i.model.state_paths().items()
+        }
 
     @property
     def checks(self):

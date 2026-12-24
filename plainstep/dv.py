@@ -204,6 +204,7 @@ def design_verification(document, args):
         else:
             files[name] = render().encode()
     report["source_sha256"] = sha256(args.spec.read_bytes()).hexdigest()
+    report["dependencies"] = document.dependency_hashes(args.spec)
     report["sha256"] = {name: sha256(data).hexdigest() for name, data in (files | external).items()}
     report["external"] = list(external)
     coverage = {goal["id"]: goal["hits"] for goal in report["coverage"]}
@@ -245,6 +246,8 @@ def design_verification(document, args):
     manifest = directory / f"{model.name}.dv.json"
     files[manifest.name] = (json.dumps(report, indent=2, ensure_ascii=False) + "\n").encode()
     protected = {p.resolve() for p in [args.spec, *args.trace, args.rtl, args.systemc] if p}
+    protected.update(document.dependencies)
+    document.check_dependencies()
     for name in files:
         path = directory / name
         if (

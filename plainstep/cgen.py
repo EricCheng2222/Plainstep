@@ -124,7 +124,9 @@ class C:
         if typ == BOOL:
             return "true" if value else "false"
         if typ.members:
-            return f"{self.prefix}_choice_{value}"
+            # Separate IPs can give the same private choice different encodings.
+            scope = f"{self.model.enums.index(typ)}_" if self.model.instances else ""
+            return f"{self.prefix}_choice_{scope}{value}"
         if typ.width <= 64:
             return _uint(value)
         limbs = ", ".join(f"UINT32_C({(value >> i) & 0xFFFFFFFF})" for i in range(0, 256, 32))
@@ -144,7 +146,7 @@ class C:
         lines.extend([f"typedef struct {{ uint32_t limb[8]; }} {p}_Word;", ""])
         for typ in m.enums:
             for i, name in enumerate(typ.members):
-                lines.append(f"#define {p}_choice_{name} {_uint(i)}")
+                lines.append(f"#define {self.literal(typ, name)} {_uint(i)}")
             lines.append("")
         for kind, field, group in (
             ("State", "s", m.states),
@@ -295,8 +297,10 @@ class C:
         lines += ["", f"    {p}_Outputs result = {{0}};", f"    {p}_State following = {{0}};"]
         for s in m.outputs:
             lines.append(f"    result.o_{s.name} = {self.refs[s.name]};")
+        paths = m.state_paths() if m.instances else {}
         for eq in m.updates:
-            lines += ["", f"    /* Update from line {eq.at.line}. */"]
+            origin = paths.get(eq.name, f"from line {eq.at.line}")
+            lines += ["", f"    /* Update {origin}. */"]
             lines += self.assignment(f"following.s_{eq.name}", eq.expr)
         lines += ["    *outputs = result;", "    *next = following;", "    return true;", "}", ""]
         body = "\n".join(lines)

@@ -87,3 +87,8 @@ Show an example where PENABLE and not (PREADY) and PWRITE.
 Show an example where a response is valid and a request is accepted.
 Show an example where a read succeeds and PRDATA is not zero.
 Show an example where the response is an error.
+
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+The request interface carries whether a request is valid, whether the request is a write,
+the requested address, the requested data, whether the master is ready,
+whether a response is valid, whether the response is an error, and the read result.

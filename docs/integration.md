@@ -13,6 +13,12 @@ Compile a document with `plainstep compile examples/buffer.english -o build`. Th
 
 Run `plainstep explain FILE` to see the mapping for your document.
 
+## Hierarchical compilation
+
+[Define the connections in English](composition.md) and run `plainstep tree examples/APB_system.english --wires`. A [Verilog file](../examples/verilog/ApbSubsystem.v) or [SystemC header](../examples/systemc/ApbSubsystem.hpp) contains the entire dependency hierarchy in child-first order. Instantiate its top module `ps_ApbSubsystem`. The file already contains both child definitions.
+
+The Python and C step interfaces use one closed model. Its state names include the instance path, such as `controller_phase`. The public ports follow the `Expose` sentences. A public register tap reports the pre-edge value. After the step, inspect `peripheral_control_register` in the returned state for the new value. JSON records direct instance bindings and one entry per distinct component alongside the typed equations.
+
 ## Synthesized controllers
 
 The same backends handle explicit and synthesized rules. A choice is an output. A controlled value is state. A waiting counter used by the selected policy is also state and must survive between calls. The temporary decision variables used during synthesis are absent from the exported interface.

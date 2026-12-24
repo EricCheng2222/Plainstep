@@ -43,6 +43,42 @@ The compiler exposes its rules through `expand` and its typed intermediate repre
 - **Does the generated code match the model?** Each target has its own equivalence check against the IR.
 - **What happens when blocks run together?** Connect the designs, drive realistic traffic and compare the actual signals with a separate model of the transaction.
 
+## Connect two components in English
+
+The [APB subsystem](examples/APB_system.english) connects two independently defined blocks. Each child declares the pins in its APB interface. One sentence connects five signals toward the peripheral and three back to the controller.
+
+```english
+This specification describes an APB subsystem.
+Include "APB_master.english" as the APB master.
+Include "APB_slave.english" as the APB slave.
+
+The system contains an APB master called controller.
+The system contains an APB slave called peripheral.
+Both components share the same clock and reset.
+
+Connect the APB interface of the controller to the APB interface of the peripheral.
+Expose the request interface of the controller.
+Expose the wait control interface of the peripheral.
+Expose the control register of the peripheral.
+Expose the scratch register of the peripheral.
+
+Whenever the response is an error, the control register must stay the same.
+```
+
+`Include` gives a definition a local name. Each instance gets its own state. You can put includes in any order and reuse the same file through several parents. Plainstep reads each file once per build. There are no macros, header guards or search paths to manage.
+
+```sh
+spec=examples/APB_system.english
+uv run plainstep tree "$spec" --wires
+uv run plainstep check "$spec" --strict
+uv run plainstep expand "$spec"
+uv run --extra rtl plainstep compile "$spec" --target verilog --verified --challenge -o build/apb
+```
+
+`check` catches wiring errors before generating code. It then checks the claims and looks for two different answers allowed by the same requirements, including on internal wires. A connected receiver's assumptions become obligations for the system. Try `uv run plainstep check examples/incomplete.english` to see a concrete ambiguity.
+
+Inspect [every connection in expanded English](examples/expanded/APB_system.english), the [Verilog hierarchy](examples/verilog/ApbSubsystem.v) or the [SystemC hierarchy](examples/systemc/ApbSubsystem.hpp). For a three-level example, the [four-stage buffer](examples/four_buffers.english) reuses a [two-stage design](examples/two_buffers.english) twice. See [composition, naming and diagnostics](docs/composition.md).
+
 ## Run an APB transfer
 
 The [APB master](examples/APB_master.english) accepts a request. The [APB slave](examples/APB_slave.english) can make it wait. In the [timing chart](https://ericcheng2222.github.io/Plainstep/slides/apb-review.html#timing), the master holds the write through two wait cycles. The write completes at step 4 and the next transfer reads back `0x12345678` at step 6.
@@ -50,10 +86,11 @@ The [APB master](examples/APB_master.english) accepts a request. The [APB slave]
 From the repository root with [uv](https://docs.astral.sh/uv/getting-started/installation/) and Icarus Verilog installed, run
 
 ```sh
-uv run python -m examples.apb.run --waves
+uv run plainstep dv examples/APB_system.english --trace examples/APB_system.jsonl \
+  --strict --run icarus --waves
 ```
 
-The command proves 18 properties of the connected IR, checks reset, then wires the generated Verilog blocks together. An [independent register model](examples/apb/transactions.py) supplies the expected results. The 29 cycles include 10 transfers, 7 wait cycles and 2 expected error responses. Open `build/apb/apb_pair.icarus.vcd` in a waveform viewer.
+An [independent register model](examples/apb/transactions.py) supplies the expected results. The 29 cycles include 10 transfers, 7 wait cycles and 2 expected error responses. Find the waveform and simulation report in `build/dv/ApbSubsystem/`. For a separate symbolic cross-check, `uv run python -m examples.apb.check_link` checks 18 transaction properties, reset and 20 comparisons between the compiler's connections and an independently wired pair.
 
 ### Generate SystemC and simulation tests
 
@@ -91,7 +128,7 @@ uv run plainstep expand "$spec"
 uv run --extra rtl plainstep compile "$spec" --verified --challenge --target verilog -o build
 ```
 
-Open `build/FairArbiter.review.html` to review the requirements, the alternative first grant and the checks on both generated Verilog modules. The optional `--verified` flag gates emission on successful proofs and witnesses. Ordinary `compile` still emits code without those extra checks. See [verified builds, ambiguity and clock crossings](docs/verification.md).
+Open `build/FairArbiter.review.html` to review the requirements, the alternative first grant and the checks on both generated Verilog modules. Ordinary `compile` reports model issues before emission. The optional `--verified` flag gates emission on successful proofs, witnesses and implementation checks. See [verified builds, ambiguity and clock crossings](docs/verification.md).
 
 ## Synthesize a controller
 

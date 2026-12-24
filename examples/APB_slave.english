@@ -48,3 +48,6 @@ Show an example where an access is active and not (PREADY) and PWRITE.
 Show an example where a read completes and PRDATA is not zero.
 Show an example where PSLVERR and PWRITE.
 Show an example where PSLVERR and not (PWRITE).
+
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+The wait control interface carries whether the peripheral is ready.

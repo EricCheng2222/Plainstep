@@ -20,12 +20,12 @@ def _digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def _publish(stage, files, directory, source):
+def _publish(stage, files, directory, source, dependencies=()):
     """Replace individual files, keeping unrelated outputs and rolling back I/O failures."""
     directory.mkdir(parents=True, exist_ok=True)
     destinations = [directory / p.name for p in files]
     for target in destinations:
-        if target.resolve() == source.resolve() or target.is_symlink():
+        if target.resolve() in {source.resolve(), *dependencies} or target.is_symlink():
             raise SpecError(f"refusing to overwrite an input or symlink at {target}")
         if target.exists() and not target.is_file():
             raise SpecError(f"expected a regular output file at {target}")
@@ -125,11 +125,13 @@ def verified_build(document, source, spec, out, target, *, depth, timeout_ms, ch
                 raise SpecError(f"{path.name} changed during verification")
         if spec.read_text(encoding="utf-8") != source:
             raise SpecError("specification changed during verification")
+        document.check_dependencies()
         files = sorted(stage.iterdir())
         evidence = {
             "format": "plainstep-proof/1",
             "target": target,
             "source_sha256": _digest(spec),
+            "dependencies": document.dependency_hashes(spec),
             "sha256": {p.name: _digest(p) for p in files},
             "model": {
                 "status": result.status,
@@ -154,5 +156,5 @@ def verified_build(document, source, spec, out, target, *, depth, timeout_ms, ch
         manifest.write_text(
             json.dumps(evidence, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
-        _publish(stage, [*files, manifest], out, spec)
+        _publish(stage, [*files, manifest], out, spec, document.dependencies)
         return 0

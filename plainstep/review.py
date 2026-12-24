@@ -59,6 +59,31 @@ def _claim_source(source, at):
     raise AssertionError("missing claim terminator")
 
 
+def _hierarchy(model, expanded, digest):
+    sections = ["<section><h2>How are the components connected?</h2>"]
+    for module in reversed(model.modules()):
+        if not module.instances:
+            continue
+        units = ", ".join(f"{i.name} ({i.model.name})" for i in module.instances)
+        sections.append(f"<h3>{escape(module.name)}</h3><p>{escape(units)}</p>")
+        rows = "".join(
+            f"<tr><td>{escape(src)}</td><td>{escape(dst)}</td><td>{escape(str(typ))}</td></tr>"
+            for src, dst, typ in module.connections()
+        )
+        if rows:
+            sections.append(
+                '<div class="scroll" tabindex="0"><table><thead><tr>'
+                "<th>Driver</th><th>Receiver</th><th>Type</th></tr></thead>"
+                f"<tbody>{rows}</tbody></table></div>"
+            )
+    sections.append(
+        "<details><summary>Read every connection and included definition</summary>"
+        f"<pre>{escape(expanded)}</pre><small>Expansion SHA-256 · {digest}</small>"
+        "</details></section>"
+    )
+    return "".join(sections)
+
+
 def write_review(path, document, source, result, comparisons=(), probe=None, *, replayed=None):
     model = document.model
     digest = sha256(source.encode()).hexdigest()
@@ -91,6 +116,8 @@ def write_review(path, document, source, result, comparisons=(), probe=None, *, 
             badge = f'<p class="warn">No witness found in this search ({result.depth} steps).</p>'
         interpretation = reading.claim(c) if model.phrases else _claim_source(source, c.at)
         origin = "Compiler" if generated(c) else "Author"
+        if model.instances and generated(c) and " (line " in c.label:
+            origin = "Component"
         claims.append(
             f'<article><div class="row"><span class="tag">{origin} · {caption} · line {c.at.line}</span>'
             f'<label><input type="checkbox" data-id="{index}" data-origin="{origin}"> Reviewed</label></div>'
@@ -98,9 +125,10 @@ def write_review(path, document, source, result, comparisons=(), probe=None, *, 
             f"{timing_window(c)}{badge}</article>"
         )
     if derived:
+        group = "component and wiring" if model.instances else "compiler-generated"
         claims.insert(
             len(claims) - derived,
-            f"<details><summary>Inspect {derived} compiler-generated checks and scenarios</summary>",
+            f"<details><summary>Inspect {derived} {group} checks and scenarios</summary>",
         )
         claims.append("</details>")
     signals = []
@@ -143,17 +171,24 @@ def write_review(path, document, source, result, comparisons=(), probe=None, *, 
         )
     policy = ""
     expansion_digest = ""
+    if model.instances:
+        expansion_digest = sha256(document.expanded.encode()).hexdigest()
+        policy = _hierarchy(model, document.expanded, expansion_digest)
     if document.synthesis:
         expansion_digest = sha256(document.expanded.encode()).hexdigest()
-        policy = (
+        summary = (
             "<section><h2>Which decisions did the compiler make?</h2>"
             "<p>Check the priorities and remaining ties. A preference selects among actions "
             "that preserve every hard requirement. An example asks for a witness.</p>"
             f"<pre>{escape(document.synthesis)}</pre>"
-            "<details><summary>Read the synthesized English rules</summary>"
-            f"<pre>{escape(document.expanded)}</pre>"
-            f"<small>Expansion SHA-256 · {expansion_digest}</small></details></section>"
         )
+        if not model.instances:
+            summary += (
+                "<details><summary>Read the synthesized English rules</summary>"
+                f"<pre>{escape(document.expanded)}</pre>"
+                f"<small>Expansion SHA-256 · {expansion_digest}</small></details>"
+            )
+        policy += summary + "</section>"
     values = {
         "name": model.name,
         "heading": re.sub(r"(?<=[a-z])(?=[A-Z])", " ", model.name),
@@ -180,7 +215,7 @@ def write_review(path, document, source, result, comparisons=(), probe=None, *, 
             "<p>Review the timing, priority rules and missing cases. The compiler generates "
             "checks from its interpretation of these sentences. An independent requirement "
             "or reference model can expose a mistaken interpretation.</p>"
-            if derived
+            if derived and not model.instances
             else ""
         ),
         "reading": escape(reading.behavior()),

@@ -95,7 +95,17 @@ def write_vectors(directory, *, extra=0, seed=1):
     commands, gaps = plan(extra, seed)
     directory.mkdir(parents=True, exist_ok=True)
     master, slave, rows = zip(*transactions(commands, gaps), strict=True)
-    for name, frames in (("APB_master", master), ("APB_slave", slave)):
+    system = []
+    before = dict(control_register=0, scratch_register=0)
+    for m, s in zip(master, slave, strict=True):
+        # Only boundary pins remain visible. Register taps report the values
+        # before the active edge, including on the cycle of a completed write.
+        inputs = {k: v for k, v in m["inputs"].items() if k not in s["outputs"]}
+        inputs["peripheral_is_ready"] = s["inputs"]["peripheral_is_ready"]
+        outputs = {k: v for k, v in m["outputs"].items() if k not in s["inputs"]}
+        system.append(dict(inputs=inputs, outputs=outputs | before))
+        before = s["next"]
+    for name, frames in (("APB_master", master), ("APB_slave", slave), ("APB_system", system)):
         (directory / f"{name}.jsonl").write_text(
             "".join(json.dumps(frame) + "\n" for frame in frames), encoding="utf-8"
         )

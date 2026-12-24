@@ -16,9 +16,10 @@ from plainstep.runtime import replay
 
 MASTER = Path("examples/APB_master.english")
 SLAVE = Path("examples/APB_slave.english")
+SYSTEM = Path("examples/APB_system.english")
 
 
-@pytest.mark.parametrize("spec", [MASTER, SLAVE])
+@pytest.mark.parametrize("spec", [MASTER, SLAVE, SYSTEM])
 def test_proof_and_published_examples(spec, tmp_path):
     model = load(spec)
     assert main(["prove", str(spec), "--strict", "--challenge"]) == 0
@@ -32,7 +33,7 @@ def test_proof_and_published_examples(spec, tmp_path):
     assert len(frames) == 29
     assert not any(frame.failures for frame in frames)
     assert {hit for f in frames for hit in f.hits} == {goal.label for goal in model.goals}
-    if spec == MASTER:
+    if spec in (MASTER, SYSTEM):
         replies = [f.outputs for f in frames if f.outputs["response_is_valid"]]
         assert len(replies) == 10
         assert [i for i, r in enumerate(replies) if r["response_is_an_error"]] == [4, 5]
@@ -48,7 +49,12 @@ def test_proof_and_published_examples(spec, tmp_path):
             0,
             0xFFFFFFFF,
         ]
-        assert sum(f.outputs["penable"] and not f.inputs["pready"] for f in frames) == 7
+        if spec == MASTER:
+            assert sum(f.outputs["penable"] and not f.inputs["pready"] for f in frames) == 7
+        else:
+            assert frames[4].outputs["control_register"] == 0
+            assert frames[5].outputs["control_register"] == 0x12345678
+            assert frames[-1].outputs["scratch_register"] == 0xDEADBEEF
     else:
         assert [i for i, f in enumerate(frames) if f.state != f.next] == [4, 8, 25]
         assert frames[-1].next == {"control_register": 0xFFFFFFFF, "scratch_register": 0xDEADBEEF}
@@ -57,6 +63,7 @@ def test_proof_and_published_examples(spec, tmp_path):
 def test_symbolic_apb_connection(tmp_path):
     proof = tmp_path / "link.smt2"
     assert check_link(load(MASTER), load(SLAVE), proof) == 18
+    assert check_link(load(MASTER), load(SLAVE), proof, system=load(SYSTEM)) == 38
     if shutil.which("z3"):
         assert subprocess.check_output(["z3", proof], text=True).strip() == "unsat"
 
@@ -138,13 +145,13 @@ def test_seeded_apb_traffic_and_reference_model(tmp_path):
     assert cycles == scenario["cycles"] == 6534
     assert len(scenario["transfers"]) == 1010
     assert (tmp_path / "apb.vec").read_text().splitlines()[0] == "6534 1010 3502 327"
-    for spec in (MASTER, SLAVE):
+    for spec in (MASTER, SLAVE, SYSTEM):
         published = spec.with_suffix(".jsonl")
         trace = (tmp_path / published.name).read_text()
         assert trace.startswith(published.read_text())
         frames = list(replay(load(spec), trace.splitlines()))
         assert len(frames) == cycles and not any(f.failures for f in frames)
-        if spec == MASTER:
+        if spec in (MASTER, SYSTEM):
             replies = [f for f in frames if f.outputs["response_is_valid"]]
             assert len(replies) == 1010
             assert sum(f.outputs["response_is_an_error"] for f in replies) == 327

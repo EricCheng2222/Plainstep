@@ -1,6 +1,6 @@
 # Simulation-based design verification
 
-Use `plainstep dv` to generate executable tests for a block and [the APB example](../examples/apb/README.md) to exercise two connected blocks. Both paths run real simulators. The formal checks and the simulations answer different questions.
+Use `plainstep dv` to generate executable tests for a block or an entire [hierarchy](composition.md). The formal checks and the simulations answer different questions.
 
 | Question | Evidence |
 | --- | --- |
@@ -20,6 +20,15 @@ uv run plainstep dv "$spec" --trace examples/APB_master.jsonl \
 ```
 
 Open `build/dv/ApbMaster/ApbMaster.dv.json`. Each case starts from reset. The supplied trace covers 10 transfers. Solver witnesses exercise named goals. The last case drives 1,000 seeded cycles, including boundary values. Only the supplied trace models this particular peripheral. The other cases can drive any inputs permitted by the master specification.
+
+To exercise the actual master and slave instances in the generated hierarchy, use
+
+```sh
+uv run plainstep dv examples/APB_system.english --trace examples/APB_system.jsonl \
+  --strict --run icarus --waves
+```
+
+The system trace contains the external request and peripheral readiness. The connected blocks determine all eight APB wires. The [transaction model](../examples/apb/transactions.py) supplies the expected response and pre-edge register values. The [separate pair benches](../examples/apb/README.md) also compare each internal bus pin. Keep the JSON report with its component source hashes.
 
 Omit `--run icarus --waves` to generate both benches, the monitor, the designs and the vectors with just Python and Z3. The report will say `generated`. Use a fresh `-o DIR` per regression or read the file list in the manifest. Unrelated files from earlier runs are left in place.
 

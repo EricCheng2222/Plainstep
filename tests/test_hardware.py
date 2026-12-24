@@ -210,3 +210,16 @@ def test_real_four_state_simulator_matches_mask_example(tmp_path, symbol):
         exe = tmp_path / "sim"
         subprocess.run(["iverilog", "-g2005", "-s", "top", "-o", exe, path], check=True)
         assert subprocess.check_output(["vvp", exe], text=True).strip() == expected
+
+
+def test_real_hierarchy_closes_and_detects_a_crossed_apb_bus(tmp_path):
+    m = load("examples/APB_system.english")
+    path = tmp_path / "ApbSubsystem.v"
+    text = Verilog(m).source()
+    path.write_text(text)
+    assert compare_verilog(m, path, clocked=True, xz=True).status == "proved"
+    original = ".i_paddr(w_controller_paddr)"
+    assert text.count(original) == 2
+    path.write_text(text.replace(original, ".i_paddr(w_controller_pwdata)"))
+    for clocked in (False, True):
+        assert compare_verilog(m, path, clocked=clocked).status == "different"

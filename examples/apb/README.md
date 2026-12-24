@@ -10,7 +10,21 @@ Requester --> Master --------------------------> Slave <-- peripheral ready
                        PREADY, PSLVERR, PRDATA
 ```
 
-## Run the connected design
+## Compile the connection from English
+
+[APB_system.english](../APB_system.english) names both components, shares a clock and reset, connects the two APB interfaces and exposes requests, responses, peripheral readiness and register values. Read [every wire](../expanded/APB_system.english) or jump to the generated [Verilog](../verilog/ApbSubsystem.v) and [SystemC](../systemc/ApbSubsystem.hpp).
+
+```sh
+spec=examples/APB_system.english
+uv run plainstep tree "$spec" --wires
+uv run plainstep check "$spec" --strict
+uv run --extra rtl plainstep compile "$spec" --target verilog --verified --challenge -o build/subsystem
+uv run plainstep dv "$spec" --trace examples/APB_system.jsonl --strict --run icarus --waves
+```
+
+The linked model checks 30 child requirements, two register taps and three system requirements. The directed trace reaches all 32 triggers and scenarios. A completed write at step 4 first appears on the control register tap at step 5. The state updates on the intervening edge.
+
+## Run the independent pair benches
 
 From the repository root, install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Icarus Verilog, then run
 
@@ -18,7 +32,7 @@ From the repository root, install [uv](https://docs.astral.sh/uv/getting-started
 uv run python -m examples.apb.run --waves
 ```
 
-The [runner](run.py) regenerates both DUTs and the passive monitors, checks the connection at the IR level, drives a connected simulation and leaves the results in `build/apb/`. The first line reports 18 symbolic checks plus reset. The final simulation summary should read
+The [runner](run.py) regenerates both DUTs and the passive monitors, checks the connection at the IR level, drives a connected simulation and leaves the results in `build/apb/`. The first line reports 18 symbolic checks plus reset and 20 comparisons with the compiled subsystem. The final simulation summary should read
 
 ```text
 icarus  APB PASS 29 cycles, 10 transfers, 7 waits, 2 errors
@@ -35,7 +49,7 @@ uv run python -m examples.apb.run --run all --extra-transfers 1000 --seed 42 \
 
 This preserves the first 29 cycles, then varies the command, address, write data, wait cycles (0–7) and idle gaps (0–3). The requester holds its command until acceptance. The transaction model predicts the outcome before either DUT runs. The seed-42 run completed 1,010 transfers in 6,534 cycles with 3,502 waits and 327 expected errors in all three simulators.
 
-Keep `apb.plan.json` for a readable list of transactions, `apb.vec` for exact connected replay and the two JSONL files for standalone debugging. The first line of `apb.vec` contains decimal counts for cycles, transfers, waits and errors. The remaining lines hold hexadecimal pin values. Both benches check the counts and the pin values, so truncating the trace fails the run. Add `--waves` to inspect this longer run in a waveform viewer.
+Keep `apb.plan.json` for a readable list of transactions, `apb.vec` for exact connected replay and the three JSONL files for debugging the master, slave and composed system. The first line of `apb.vec` contains decimal counts for cycles, transfers, waits and errors. The remaining lines hold hexadecimal pin values. Both benches check the counts and the pin values, so truncating the trace fails the run. Add `--waves` to inspect this longer run in a waveform viewer.
 
 | Block | Source | Verilog | SystemC | Pin-level stimulus and expected values |
 | --- | --- | --- | --- | --- |
@@ -86,7 +100,7 @@ uv run plainstep compile examples/APB_slave.english \
 
 The two individual proofs check 21 master requirements and 9 slave requirements. [The link checker](check_link.py) composes their IR equations without assuming those claims. It checks the initial state, rejects a feedback dependency on a return pin, and asks Z3 for a disagreement with a separately written transition relation for any legal phase, saved payload, register contents, new command and peripheral readiness. This covers response timing, payload stability, register updates, error handling and immediate replacement on completion. Replay `z3 build/apb/apb_link.smt2` after running the connected example. The expected answer is `unsat`.
 
-The link theorem concerns the two IR models. Source and RTL validation use the per-target verified builds. Simulation exercises actual compiled connections for the listed transactions. None of these checks certifies full AMBA compliance, physical timing or eventual completion under unlimited stalls.
+The checker also compares the independently wired pair with the compiled subsystem across eight internal pins, six public outputs and six next-state values. Source and RTL validation use the per-target verified builds. Simulation exercises actual compiled connections for the listed transactions. None of these checks certifies full AMBA compliance, physical timing or eventual completion under unlimited stalls.
 
 To run a single DUT against the independently predicted pins, use
 

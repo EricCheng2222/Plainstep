@@ -194,6 +194,11 @@ Show an example where PENABLE and not (PREADY) and PWRITE.
 Show an example where a response is valid and a request is accepted.
 Show an example where a read succeeds and PRDATA is not zero.
 Show an example where the response is an error.
+
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+The request interface carries whether a request is valid, whether the request is a write,
+the requested address, the requested data, whether the master is ready,
+whether a response is valid, whether the response is an error, and the read result.
 </pre></details>
 
 </section>
@@ -252,7 +257,7 @@ For “the operation is a write”, use the first matching rule.
 <div class="row"><span id="count" aria-live="polite"></span><button id="save">Download review notes</button></div>
 <p><small>Checks and notes stay on this page until you download them. Closing or refreshing may discard them.</small></p>
 </section>
-<footer>Plainstep 0.1 · SHA-256 of normalized source<br>94c4e6db4abdf9c3504fe75a4291c3316729d3727483434ad60bbc3dfc8984b8</footer>
+<footer>Plainstep 0.1 · SHA-256 of normalized source<br>89e0b7fd8de3dbde59b426e8143554cd94e0b16ba5cd49d96b42395a44db21a1</footer>
 </main>
 <script>
 // Read precomputed frames only. The Python interpreter owns all semantics.
@@ -469,7 +474,7 @@ function updateCount(){
 boxes.forEach(b=>b.addEventListener('change',updateCount));
 updateCount();
 document.getElementById('save').addEventListener('click',()=>{
-  const record = {spec:'ApbMaster', sha256:'94c4e6db4abdf9c3504fe75a4291c3316729d3727483434ad60bbc3dfc8984b8', result:'proved', uniqueness:'unchecked',
+  const record = {spec:'ApbMaster', sha256:'89e0b7fd8de3dbde59b426e8143554cd94e0b16ba5cd49d96b42395a44db21a1', result:'proved', uniqueness:'unchecked',
     implementations:JSON.parse(document.getElementById('review').dataset.evidence),
     claims:boxes.map((box,i)=>({label:labels[i],origin:box.dataset.origin,reviewed:box.checked})),
     notes:document.getElementById('notes').value};

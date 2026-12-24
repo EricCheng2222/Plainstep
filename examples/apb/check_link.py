@@ -18,7 +18,7 @@ FORWARD = ("psel", "penable", "pwrite", "paddr", "pwdata")
 REVERSE = ("pready", "pslverr", "prdata")
 
 
-def check_link(master, slave, export=None):
+def check_link(master, slave, export=None, *, system=None):
     if master.assumptions or slave.assumptions:
         raise SpecError("the link check requires unrestricted inputs")
     if master.initial() != dict(phase="idle", address=0, data=0, operation_is_a_write=False):
@@ -80,6 +80,32 @@ def check_link(master, slave, export=None):
     for offset, key in [(0, "control_register"), (4, "scratch_register")]:
         commit = z3.And(complete, write, address == offset)
         checks[key] = s_next[key] == z3.If(commit, data, registers[key])
+    if system is not None:
+        # Compare the *compiler's* connections with this independent wiring
+        # for arbitrary typed pre-state and inputs, including private APB nets.
+        start = {f"controller_{k}": v for k, v in master.initial().items()}
+        start.update({f"peripheral_{k}": v for k, v in slave.initial().items()})
+        if system.assumptions or system.initial() != start:
+            raise SpecError("unexpected subsystem reset or restricted environment")
+        inputs = {k: v for k, v in request.items() if k not in REVERSE}
+        inputs["peripheral_is_ready"] = available
+        state = {f"controller_{k}": v for k, v in saved.items()}
+        state.update({f"peripheral_{k}": v for k, v in registers.items()})
+        actual = environment(system, state, inputs)
+        observed = {s.name: controller[s.name] for s in master.outputs if s.name not in FORWARD}
+        observed.update(registers)
+        if {s.name for s in system.inputs} != set(inputs) or {
+            s.name for s in system.outputs
+        } != set(observed):
+            raise SpecError("unexpected subsystem interface")
+        observed.update({f"controller_{k}": v for k, v in bus.items()})
+        observed.update({f"peripheral_{k}": v for k, v in reply.items()})
+        for key, expected in observed.items():
+            checks[f"linked {key}"] = actual[key] == expected
+        after = {f"controller_{k}": v for k, v in m_next.items()}
+        after.update({f"peripheral_{k}": v for k, v in s_next.items()})
+        for eq in system.updates:
+            checks[f"linked next {eq.name}"] = term(eq.expr, actual) == after[eq.name]
     solver = z3.Solver()
     solver.set(timeout=10000)
     solver.add(*domain(master.states, saved), *domain(slave.states, registers))
@@ -101,7 +127,9 @@ def check_link(master, slave, export=None):
 def prove_pair(path=None):
     master = load(EXAMPLES / "APB_master.english")
     slave = load(EXAMPLES / "APB_slave.english")
-    print(f"APB PROVED {check_link(master, slave, path)} connected IR checks plus reset")
+    system = load(EXAMPLES / "APB_system.english")
+    count = check_link(master, slave, path, system=system)
+    print(f"APB PROVED 18 connected IR checks plus reset and {count - 18} subsystem comparisons")
 
 
 if __name__ == "__main__":
