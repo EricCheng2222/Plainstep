@@ -96,6 +96,21 @@ def test_verilog_proof(name, tmp_path):
     assert compare_verilog(m, v, clocked=bool(m.states)).status == "proved"
 
 
+@pytest.mark.parametrize("name", ["pipeline", "lanes"])
+def test_published_rtl_examples(name, tmp_path):
+    model = load(f"examples/{name}.english")
+    published = Path(f"examples/verilog/{model.name}.v")
+    generated = emit(model, tmp_path, target="verilog")[0]
+    assert generated.read_bytes() == published.read_bytes()
+    with open(f"examples/{name}.jsonl") as stream:
+        frames = list(replay(model, stream))
+    assert frames and not any(frame.failures for frame in frames)
+    result = prove(model)
+    assert result.status == "proved" and not result.missing(model)
+    if HAS_YOSYS:
+        assert compare_verilog(model, published, clocked=True).status == "proved"
+
+
 @rtl
 def test_handwritten_verilog_and_faults(tmp_path):
     m = load("examples/buffer.english")

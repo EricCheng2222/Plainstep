@@ -1,0 +1,83 @@
+This specification describes a tiny pipeline.
+Its purpose is to fetch, decode and execute different instructions in the same cycle.
+
+# Instruction memory supplies one byte at the current fetch address.
+# 0 means no operation, 1 to 254 add that value, and 255 jumps to address
+# zero if the accumulator is nonzero. Arithmetic wraps at eight bits.
+The system observes the incoming instruction as an eight-bit unsigned number.
+The system observes whether the pipeline is stalled or running.
+
+The system remembers the program counter as an eight-bit unsigned number.
+Initially, the program counter is zero.
+The system remembers the fetched instruction as an eight-bit unsigned number.
+Initially, the fetched instruction is zero.
+The system remembers the addend as an eight-bit unsigned number.
+Initially, the addend is zero.
+The system remembers whether the jump is pending or absent.
+Initially, the jump is absent.
+The system remembers the accumulator as an eight-bit unsigned number.
+Initially, the accumulator is zero.
+
+The system reports the fetch address as an eight-bit unsigned number.
+The system reports the result as an eight-bit unsigned number.
+The system reports whether the branch is taken.
+The fetch address equals the program counter.
+The result equals the accumulator.
+The branch is taken exactly when the pipeline is running and the jump is pending and the accumulator is not zero.
+
+# Fetch. A taken branch discards the incoming byte and restarts at zero.
+When the pipeline is stalled, the program counter stays the same.
+Otherwise, when the branch is taken, the program counter becomes zero.
+Otherwise, the program counter increases by one.
+
+When the pipeline is stalled, the fetched instruction stays the same.
+Otherwise, when the branch is taken, the fetched instruction becomes zero.
+Otherwise, the fetched instruction becomes the incoming instruction.
+
+# Decode. Read the previous fetch register and prepare the next operation.
+When the pipeline is stalled, the addend stays the same.
+Otherwise, when the branch is taken or the fetched instruction is 255, the addend becomes zero.
+Otherwise, the addend becomes the fetched instruction.
+
+When the pipeline is stalled, the jump stays the same.
+Otherwise, when the branch is taken, the jump becomes absent.
+Otherwise, when the fetched instruction is 255, the jump becomes pending.
+Otherwise, the jump becomes absent.
+
+# Execute. Read the previous decode registers, even as decode fills them again.
+When the pipeline is running and the jump is absent, the accumulator increases by the addend.
+Otherwise, the accumulator stays the same.
+
+# Check the external interface and instruction encoding.
+The fetch address must equal the program counter.
+The result must equal the accumulator.
+Whenever the pipeline is running and the jump is pending and the accumulator is not zero, the branch must be taken.
+Whenever the pipeline is stalled or the jump is absent or the accumulator is zero, the branch must not be taken.
+Whenever the jump is pending, the addend must equal zero.
+At all times, the addend must be less than 255.
+
+# Check a global stall and a taken branch, including both younger instructions.
+Whenever the pipeline is stalled, the program counter must stay the same.
+Whenever the pipeline is stalled, the fetched instruction must stay the same.
+Whenever the pipeline is stalled, the addend must stay the same.
+Whenever the pipeline is stalled, the jump must stay the same.
+Whenever the pipeline is stalled, the accumulator must stay the same.
+Whenever the branch is taken, the program counter must become zero.
+Whenever the branch is taken, the fetched instruction must become zero.
+Whenever the branch is taken, the addend must become zero.
+Whenever the branch is taken, the jump must become absent.
+Whenever the jump is pending, the accumulator must stay the same.
+
+# Check normal operation, including a jump that falls through.
+Whenever the pipeline is running and the branch is not taken, the program counter must increase by one.
+Whenever the pipeline is running and the branch is not taken, the fetched instruction must become the incoming instruction.
+Whenever the pipeline is running and the branch is not taken and the fetched instruction is 255, the jump must become pending.
+Whenever the pipeline is running and the branch is not taken and the fetched instruction is 255, the addend must become zero.
+Whenever the pipeline is running and the branch is not taken and the fetched instruction is not 255, the jump must become absent.
+Whenever the pipeline is running and the branch is not taken and the fetched instruction is not 255, the addend must become the fetched instruction.
+Whenever the pipeline is running and the jump is absent, the accumulator must increase by the addend.
+
+Show an example where the pipeline is running and the addend is three and the fetched instruction is five and the incoming instruction is 255.
+Show an example where the pipeline is stalled and the addend is not zero and the fetched instruction is not zero.
+Show an example where the branch is taken and the fetched instruction is not zero and the incoming instruction is not zero.
+Show an example where the jump is pending and the pipeline is running and the branch is not taken.

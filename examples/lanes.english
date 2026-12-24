@@ -1,0 +1,22 @@
+This specification describes two lanes.
+Its purpose is to accumulate two independent streams of samples in parallel.
+
+The system observes the left sample as a sixteen-bit unsigned number.
+The system observes the right sample as a sixteen-bit unsigned number.
+The system remembers the left total as a sixteen-bit unsigned number.
+Initially, the left total is zero.
+The system remembers the right total as a sixteen-bit unsigned number.
+Initially, the right total is zero.
+The system reports the left result as a sixteen-bit unsigned number.
+The system reports the right result as a sixteen-bit unsigned number.
+The left result equals the left total.
+The right result equals the right total.
+
+At every step, the left total increases by the left sample.
+At every step, the right total increases by the right sample.
+
+The left result must equal the left total.
+The right result must equal the right total.
+The left total must increase by the left sample.
+The right total must increase by the right sample.
+Show an example where the left sample is three and the right sample is five.

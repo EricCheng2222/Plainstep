@@ -1,0 +1,3 @@
+{"inputs": {"left_sample": 3, "right_sample": 5}, "outputs": {"left_result": 0, "right_result": 0}, "next": {"left_total": 3, "right_total": 5}}
+{"inputs": {"left_sample": 4, "right_sample": 7}, "outputs": {"left_result": 3, "right_result": 5}, "next": {"left_total": 7, "right_total": 12}}
+{"inputs": {"left_sample": 65535, "right_sample": 0}, "outputs": {"left_result": 7, "right_result": 12}, "next": {"left_total": 6, "right_total": 12}}

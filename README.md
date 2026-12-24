@@ -6,7 +6,7 @@ Plainstep lets you write one specification in **controlled English** and compile
 
 The goal is to let people review the same rules that drive the software and hardware. A small, precise subset of English describes what the system observes, remembers, reports, and must do.
 
-```text
+```
               Human intent
                    |
                    v
@@ -166,6 +166,8 @@ Both commands intentionally exit with status 1. Step 0 is the first transition a
 | [Publication workflow](examples/publication.english) | A software policy with draft, review and publication states. |
 | [Pedestrian crossing](examples/crossing.english) | A finite-state controller, opposite terms and a bounded response. |
 | [One-word buffer](examples/buffer.english) | Backpressure, simultaneous replacement and old versus new data. |
+| [Three-stage CPU](examples/pipeline.english) | Fetch, decode and execute in parallel. A stall freezes the pipeline and a taken branch flushes both younger instructions. [Generated Verilog](examples/verilog/TinyPipeline.v) · [Trace](examples/pipeline.jsonl) |
+| [Two parallel lanes](examples/lanes.english) | Two independent 16-bit accumulators update on the same edge. [Generated Verilog](examples/verilog/TwoLanes.v) · [Trace](examples/lanes.jsonl) |
 | [Overflow](examples/overflow.english) | A short, replayable counterexample. |
 | [Reading lamp](examples/incomplete.english) | A correct implementation with an incomplete requirement. |
 
