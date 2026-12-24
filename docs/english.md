@@ -1,6 +1,6 @@
 # Writing controlled English
 
-Start by separating five questions. What can the environment choose? What does the system remember? What is observable now? What changes next? What must hold even if somebody implements the rules differently?
+For an ordered stream or pipeline, start with the [architecture examples](architecture.md). For a general state machine, separate five questions. What can the environment choose? What does the system remember? What is observable now? What changes next? What must hold even if somebody implements the rules differently?
 
 Plainstep binds **whole phrases** to typed symbols. The compiler recognizes a fixed sentence grammar and a vocabulary you introduce in the spec. It does no statistical interpretation. Every sentence except the title and optional purpose contributes behavior, an assumption, a claim or a request for an example.
 
@@ -14,6 +14,28 @@ Its purpose is to count visitors in a room with space for ten people.
 The title is required. The purpose is an optional single sentence immediately after it. Only the purpose may contain free prose. A period ends a sentence. A sentence can span lines. Letter case and repeated whitespace are insignificant for matching terms. A `#` starts a comment through the end of the line.
 
 Use words joined by spaces or hyphens for names. Repeat the same phrase including its article. “The incoming word” and “an incoming word” are distinct wording and cannot be declared as two values with the same normalized name. Pronouns have no implicit referent. Avoid the operator words `and`, `or`, `not`, `plus`, `minus`, `times`, `equals`, `exactly` and `must` in names.
+
+## Choose the level of detail
+
+After the title and optional purpose, choose an ordered stream, a pipeline or the explicit state rules in section 2. The compiler expands the first two forms into the same controlled English used in the rest of this guide. Run `plainstep expand FILE` to read those rules or save them as another compilable document. Run `plainstep explain FILE` for the typed model's interpretation. Both commands leave the source intact.
+
+### Ordered streams
+
+Use [dual fetch](../examples/dual_fetch.english) as a starting point. Its seven sentences specify the fetch limit, handling of gaps, item width, address range, buffering, delivery order and redirect policy. Keep the sentence order. You can rename the items and consumer. Use single words or hyphenated names, with plurals formed by adding `s`. For example, a stream can deliver samples to playback.
+
+Fetch and delivery widths can differ. Each ranges from one to four items per cycle. A buffer holds one to eight items and must fit one complete batch in either direction. Word and address widths range from 1 to 256 bits. There must be more distinct addresses than buffer entries so that pointer distance uniquely represents occupancy. Addresses wrap.
+
+One cycle consumes as many of the oldest buffered items as the consumer accepts. Its capacity is a choice starting at `blocked` (zero), followed by `single`, `double`, `triple` and `quadruple` up to the configured limit. In the same cycle, the fetch unit fills available space from consecutive ready ports in order. The new items appear next cycle. A redirect takes priority over all transfers, clears the buffer and restarts at the supplied target.
+
+### Pipelines
+
+Use the [accumulator CPU](../examples/accumulator.english) to specify a sequence of at least two distinct stages. The first stage reads an externally supplied item at the current address. Each subsequent stage receives the preceding stage's item on an advancing edge. All occupied stages work concurrently. A stall holds the entire pipeline, including its address and architectural quantities. Reset starts with no pending items.
+
+An `If` rule acts on the item in the final stage. Up to eight effects may add, subtract, set a quantity or jump to a constant address. Every right-hand side reads the same old state. An unmatched quantity holds its value. A jump requires the explicit sentence “A taken jump discards all younger instructions.” A taken jump empties the younger stages and restarts fetching at the target. The compiler generates a failed proof obligation if two effects can write one quantity on the same step. Check the proof before relying on a policy.
+
+### Independent review
+
+Both forms accept additional requirements and example requests. The HTML review labels author and compiler checks separately. A generated check can detect an inconsistent implementation of a policy. An independent claim, expected trace or second model can reveal a mistaken policy. See [the review walkthrough](architecture.md) for a concrete example.
 
 ## 2. Introduce observations, memory and results
 

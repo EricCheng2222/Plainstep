@@ -216,3 +216,17 @@ def test_no_inputs_wide_output_and_no_outputs(tmp_path):
     m = compile_text("spec Wide. output x is unsigned 256. emit x as 100000000000000000000000.")
     build(m, tmp_path)
     assert compare_c(m, tmp_path / "Wide.c").status == "exhaustive"
+
+
+def test_compiled_dual_fetch_trace(tmp_path):
+    model = load("examples/dual_fetch.english")
+    with open("examples/dual_fetch.jsonl") as stream:
+        frames = list(replay(model, stream))
+    rows = [
+        " ".join(str(s.type.encode(frame.inputs[s.name])) for s in model.inputs) for frame in frames
+    ]
+    runner = build(model, tmp_path)
+    proc = subprocess.run(
+        [runner], input="\n".join(rows) + "\n", text=True, capture_output=True, check=True
+    )
+    assert list(replay(model, proc.stdout.splitlines())) == frames

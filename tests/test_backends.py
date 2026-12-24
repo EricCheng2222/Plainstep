@@ -96,19 +96,29 @@ def test_verilog_proof(name, tmp_path):
     assert compare_verilog(m, v, clocked=bool(m.states)).status == "proved"
 
 
-@pytest.mark.parametrize("name", ["pipeline", "lanes"])
+@pytest.mark.parametrize("name", ["pipeline", "lanes", "dual_fetch", "accumulator"])
 def test_published_rtl_examples(name, tmp_path):
     model = load(f"examples/{name}.english")
     published = Path(f"examples/verilog/{model.name}.v")
     generated = emit(model, tmp_path, target="verilog")[0]
     assert generated.read_bytes() == published.read_bytes()
-    with open(f"examples/{name}.jsonl") as stream:
-        frames = list(replay(model, stream))
-    assert frames and not any(frame.failures for frame in frames)
     result = prove(model)
     assert result.status == "proved" and not result.missing(model)
     if HAS_YOSYS:
         assert compare_verilog(model, published, clocked=True).status == "proved"
+
+
+@pytest.mark.parametrize("name", ["pipeline", "lanes", "dual_fetch"])
+def test_example_trace_matches_interpreter_and_generated_python(name, tmp_path):
+    model = load(f"examples/{name}.english")
+    with open(f"examples/{name}.jsonl") as stream:
+        frames = list(replay(model, stream))
+    assert frames and not any(frame.failures for frame in frames)
+    program = runpy.run_path(str(emit(model, tmp_path, target="python")[0]))
+    state = program["initial"]()
+    for frame in frames:
+        outputs, state = program["step"](state, frame.inputs)
+        assert (outputs, state) == (frame.outputs, frame.next)
 
 
 @rtl
@@ -221,3 +231,39 @@ def test_bit_level_simulation(tmp_path):
         assert not frame.failures
         expected = [s.type.encode(frame.outputs[s.name]) for s in m.outputs]
         assert list(map(int, line.split())) == expected
+
+
+@sim
+def test_dual_fetch_clocked_verilog_against_expected_trace(tmp_path):
+    model = load("examples/dual_fetch.english")
+    with open("examples/dual_fetch.jsonl") as stream:
+        frames = list(replay(model, stream))
+
+    def bits(signals, values):
+        return "".join(f"{s.type.encode(values[s.name]):0{s.type.width}b}" for s in signals)
+
+    def bus(prefix, signals):
+        return "{" + ", ".join(f"dut.{prefix}_{s.name}" for s in signals) + "}"
+
+    bench = [
+        "module tb; reg clk, rst;",
+        "reg redirect, first_ready, second_ready; reg [1:0] capacity;",
+        "reg [29:0] target; reg [31:0] first_word, second_word;",
+        "ps_DualFetch dut(.clk(clk), .rst(rst), .i_redirect_is_active(redirect),",
+        ".i_target_address(target), .i_decode_capacity(capacity),",
+        ".i_first_port_is_ready(first_ready), .i_second_port_is_ready(second_ready),",
+        ".i_first_word(first_word), .i_second_word(second_word));",
+        "initial begin clk=0; rst=1; #1 clk=1; #1 clk=0; rst=0;",
+    ]
+    expected = []
+    for frame in frames:
+        inputs = bits(model.inputs, frame.inputs)
+        bench += [
+            "{redirect, target, capacity, first_ready, second_ready, first_word, second_word}"
+            f" = {len(inputs)}'b{inputs};",
+            f'#1 $display("%b", {bus("o", model.outputs)});',
+            f'#1 clk=1; #1 clk=0; $display("%b", {bus("s", model.states)});',
+        ]
+        expected.extend([bits(model.outputs, frame.outputs), bits(model.states, frame.next)])
+    bench.append("end endmodule")
+    assert run_verilog(tmp_path, model, "\n".join(bench)) == expected

@@ -10,10 +10,41 @@
    Matching is case insensitive. Blank lines do not delimit blocks.
    A # comment runs to the end of its line. *)
 
-document = title, [ purpose ], sentence, { sentence } ;
+document = title, [ purpose ], ( stream | pipeline | sentence, { sentence } ) ;
 title = "This specification describes", phrase, "." ;
 purpose = "Its purpose is", prose, "." ;
 sentence = declaration | definition | transition | claim ;
+
+(* A stream or pipeline introduces its own vocabulary. Each expands into
+   ordinary declarations, definitions, transitions, checks and covers. *)
+addresses = "Use", width, "-bit word addresses starting at", number, "." ;
+item_name = ? single word or hyphenated name ? ;
+plural = ? the item name followed by s ? ;
+counted_item = ? item name for one, plural for two or more ? ;
+consumer = ? single word or hyphenated name repeated in both sentences ? ;
+stream = "Fetch as many consecutive", plural, "as fit, up to", number, "per cycle.",
+         "Stop at the first unavailable", item_name, ".",
+         "Each", item_name, "is", width, ( "bit" | "bits" ), "wide.",
+         addresses,
+         "Buffer up to", number, counted_item, "for", consumer, ".",
+         consumer, "takes the oldest", plural, "first, up to", number, "per cycle.",
+         "On a redirect, discard pending", plural,
+         "and resume at the target address next cycle.", { claim } ;
+stage = ? distinct single word or hyphenated stage name ? ;
+pipeline = "Process each", width, "-bit", item_name, "through",
+           stage, { ",", stage }, [ "," ], "and", stage, ".",
+           addresses, "A stall pauses the whole pipeline.",
+           pipeline_rule, { pipeline_rule } ;
+pipeline_rule = "A taken jump discards all younger instructions."
+              | quantity_name, "starts at", number, "and holds", width, ( "bit." | "bits." )
+              | "Report", quantity_name, "as", quantity_name, "."
+              | "If", condition, ",", effect, "."
+              | claim ;
+quantity_name = "the", phrase ;
+effect = "add", expression, "to", quantity_name
+       | "subtract", expression, "from", quantity_name
+       | "set", quantity_name, "to", expression
+       | "jump to address", number ;
 
 (* Introduce inputs, registered state and observable results. *)
 declaration = "The system observes", item, "."

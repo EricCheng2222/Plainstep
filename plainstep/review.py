@@ -6,6 +6,7 @@ from hashlib import sha256
 from html import escape
 from importlib.resources import files
 
+from .english import _sentences
 from .reading import Reading
 
 
@@ -60,8 +61,15 @@ def _claim_source(source, at):
 def write_review(path, model, source, result, comparisons=(), probe=None):
     digest = sha256(source.encode()).hexdigest()
     reading = Reading(model)
+    sentences = dict(_sentences(source)) if model.phrases else {}
+
+    def generated(c):
+        return bool(sentences) and c.label.lower() != (sentences[c.at] + ".").lower()
+
+    ordered = sorted(model.claims, key=generated)
+    derived = sum(map(generated, ordered))
     claims = []
-    for index, c in enumerate(model.claims, 1):
+    for index, c in enumerate(ordered, 1):
         witness = result.witnesses.get(c.label)
         if c.kind == "assume":
             caption = "Environment assumption"
@@ -80,11 +88,18 @@ def write_review(path, model, source, result, comparisons=(), probe=None):
         elif c.trigger or c.kind == "cover":
             badge = f'<p class="warn">No witness found in this search ({result.depth} steps).</p>'
         interpretation = reading.claim(c) if model.phrases else _claim_source(source, c.at)
+        origin = "Compiler" if generated(c) else "Author"
         claims.append(
-            f'<article><div class="row"><span class="tag">{caption} · line {c.at.line}</span>'
-            f'<label><input type="checkbox" data-id="{index}"> Reviewed</label></div>'
+            f'<article><div class="row"><span class="tag">{origin} · {caption} · line {c.at.line}</span>'
+            f'<label><input type="checkbox" data-id="{index}" data-origin="{origin}"> Reviewed</label></div>'
             f"<h3>{escape(c.label)}</h3><pre>{escape(interpretation)}</pre>{badge}</article>"
         )
+    if derived:
+        claims.insert(
+            len(claims) - derived,
+            f"<details><summary>Inspect {derived} compiler-generated checks and scenarios</summary>",
+        )
+        claims.append("</details>")
     signals = []
     for kind, group in (
         ("Constant", model.constants),
@@ -139,6 +154,15 @@ def write_review(path, model, source, result, comparisons=(), probe=None):
         "claims": "".join(claims) or "<p>No claims supplied.</p>",
         "signals": "".join(signals),
         "source": escape(source),
+        "source_open": "open" if derived else "",
+        "details_open": "" if derived else "open",
+        "origin_note": (
+            "<p>Review the timing, priority rules and missing cases. The compiler generates "
+            "checks from its interpretation of these sentences. An independent requirement "
+            "or reference model can expose a mistaken interpretation.</p>"
+            if derived
+            else ""
+        ),
         "reading": escape(reading.behavior()),
         "challenge": (
             "<section><h2>Do the claims determine a unique result?</h2><pre>"
@@ -162,7 +186,7 @@ def write_review(path, model, source, result, comparisons=(), probe=None):
             ),
             quote=True,
         ),
-        "labels": escape(json.dumps([c.label for c in model.claims]), quote=True),
+        "labels": escape(json.dumps([c.label for c in ordered]), quote=True),
     }
     template = files("plainstep").joinpath("review.html").read_text(encoding="utf-8")
     page = re.sub(r"@@(\w+)@@", lambda m: values[m[1]], template)

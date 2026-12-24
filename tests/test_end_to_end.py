@@ -10,7 +10,7 @@ from plainstep.codegen import emit
 from plainstep.proof import prove
 
 
-@pytest.mark.parametrize("file", ["README.md", "docs/compact.md"])
+@pytest.mark.parametrize("file", ["README.md", "docs/compact.md", "docs/architecture.md"])
 def test_complete_specifications_in_documentation(file):
     examples = re.findall(r"\x60{3}text\n(.*?)\x60{3}", Path(file).read_text(), re.S)
     assert examples

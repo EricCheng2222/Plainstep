@@ -31,6 +31,7 @@ def arguments():
         return p
 
     command("check", "Parse, resolve and type-check a spec")
+    command("expand", "Show the English rules generated from a behavior specification")
     command("explain", "Read the compiled model back in English")
     probe = command("challenge", "Look for a different result allowed by the same local claims")
     probe.add_argument("--depth", type=positive, default=12, help="maximum proof and witness depth")
@@ -235,6 +236,12 @@ def main(argv=None):
                     )
                 )
             )
+        elif args.command == "expand":
+            from .behavior import expand
+
+            if not model.phrases:
+                raise SpecError("expand requires an English specification")
+            print(expand(source), end="")
         elif args.command == "explain":
             from .reading import Reading
 

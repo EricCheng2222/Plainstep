@@ -83,7 +83,9 @@ def _split(text, operators):
 
 class English:
     def __init__(self, source):
-        self.sentences = iter(_sentences(source))
+        from .behavior import expand_sentences
+
+        self.sentences = iter(expand_sentences(source))
         self.at = Location(1, 1)
         self.symbols = {}  # phrase -> (identifier, positive polarity)
         self.roles = {}

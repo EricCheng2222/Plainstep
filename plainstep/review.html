@@ -34,18 +34,23 @@ footer{padding:15px 0 38px;color:var(--muted);font:.76rem/1.6 var(--mono);overfl
 <section class="card result @@status@@">
 <h2>@@summary@@</h2>
 <div class="stats"><span><b>@@assumptions@@</b></span><span><b>@@checks@@</b></span><span><b>@@goals@@</b> scenarios and triggers witnessed</span></div>
-<p class="muted">The result concerns the claims written in this spec, under its assumptions. Review the intended behavior, omissions and implementation separately.</p>
+<p class="muted">The result covers the checked obligations under the stated assumptions. Human review determines whether the specification captures the intended behavior.</p>
 @@warning@@
 </section>
 @@failure@@
+<section>
+<h2>What behavior do we want?</h2>
+<details @@source_open@@><summary>Read the original specification</summary><pre>@@source@@</pre></details>
+@@origin_note@@
+</section>
 @@challenge@@
 @@implementations@@
 <section>
 <h2>What changes in a step?</h2>
+<details @@details_open@@><summary>How the compiler interpreted the rules</summary>
 <p>Read inputs and current state together. Observe outputs before the update. The first matching branch wins for each state variable. All updates take effect together. Unsigned arithmetic wraps at the declared width.</p>
 <div class="scroll" tabindex="0"><table><thead><tr><th>Role</th><th>Phrase</th><th>Identifier</th><th>Type</th><th>Initial / value</th></tr></thead><tbody>@@signals@@</tbody></table></div>
-<details><summary>Read the original specification</summary><pre>@@source@@</pre></details>
-<details open><summary>How the compiler interpreted the rules</summary><pre>@@reading@@</pre></details>
+<pre>@@reading@@</pre></details>
 </section>
 <section>
 <h2>Review the claims</h2>
@@ -72,7 +77,7 @@ updateCount();
 document.getElementById('save').addEventListener('click',()=>{
   const record = {spec:'@@name@@', sha256:'@@digest@@', result:'@@status@@', uniqueness:'@@uniqueness@@',
     implementations:JSON.parse(document.getElementById('review').dataset.evidence),
-    claims:boxes.map((box,i)=>({label:labels[i],reviewed:box.checked})),
+    claims:boxes.map((box,i)=>({label:labels[i],origin:box.dataset.origin,reviewed:box.checked})),
     notes:document.getElementById('notes').value};
   const url=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));
   const link=document.createElement('a');

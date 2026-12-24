@@ -1,0 +1,10 @@
+This specification describes a dual fetch.
+
+Fetch as many consecutive instructions as fit, up to two per cycle.
+Stop at the first unavailable instruction.
+Each instruction is 32 bits wide.
+Use 30-bit word addresses starting at zero.
+
+Buffer up to two instructions for decode.
+Decode takes the oldest instructions first, up to two per cycle.
+On a redirect, discard pending instructions and resume at the target address next cycle.

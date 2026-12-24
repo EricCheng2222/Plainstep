@@ -1,0 +1,15 @@
+This specification describes an accumulator CPU.
+
+Process each eight-bit instruction through fetch, decode, and execute.
+Use eight-bit word addresses starting at zero.
+A stall pauses the whole pipeline.
+A taken jump discards all younger instructions.
+
+The accumulator starts at zero and holds eight bits.
+Report the accumulator as the result.
+
+If the instruction is less than 255, add the instruction to the accumulator.
+If the instruction is 255 and the accumulator is not zero, jump to address zero.
+
+Whenever the branch is taken, the accumulator must stay the same.
+Whenever the accumulator is zero, the branch must not be taken.
