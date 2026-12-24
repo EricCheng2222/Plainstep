@@ -6,6 +6,7 @@ from hashlib import sha256
 from html import escape
 from importlib.resources import files
 
+from .charts import chart, timing_window
 from .english import _sentences
 from .reading import Reading
 
@@ -58,7 +59,7 @@ def _claim_source(source, at):
     raise AssertionError("missing claim terminator")
 
 
-def write_review(path, document, source, result, comparisons=(), probe=None):
+def write_review(path, document, source, result, comparisons=(), probe=None, *, replayed=None):
     model = document.model
     digest = sha256(source.encode()).hexdigest()
     reading = Reading(model)
@@ -93,7 +94,8 @@ def write_review(path, document, source, result, comparisons=(), probe=None):
         claims.append(
             f'<article><div class="row"><span class="tag">{origin} · {caption} · line {c.at.line}</span>'
             f'<label><input type="checkbox" data-id="{index}" data-origin="{origin}"> Reviewed</label></div>'
-            f"<h3>{escape(c.label)}</h3><pre>{escape(interpretation)}</pre>{badge}</article>"
+            f"<h3>{escape(c.label)}</h3><pre>{escape(interpretation)}</pre>"
+            f"{timing_window(c)}{badge}</article>"
         )
     if derived:
         claims.insert(
@@ -165,6 +167,8 @@ def write_review(path, document, source, result, comparisons=(), probe=None):
         "goals": f"{len(result.witnesses)} / {len(model.goals)}",
         "warning": warning,
         "failure": failed,
+        "chart": chart(model, result, replayed),
+        "chart_script": files("plainstep").joinpath("charts.js").read_text(encoding="utf-8"),
         "claims": "".join(claims) or "<p>No claims supplied.</p>",
         "signals": "".join(signals),
         "source": escape(source),

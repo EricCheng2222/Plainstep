@@ -102,9 +102,11 @@
         <output id="outcome" aria-live="polite"></output>
       </div>
       <p class="print-caption">The wait bit changes to 1 when the writer has to wait. The next write clears it.</p>
+      <footer><a href="slides/arbiter-review.html#timing">Explore the timing chart and change a request</a></footer>
       <aside hidden>
         <p>Start from the six example cycles. Choose Both twice, then choose Both followed by Reader only to show a cancellation. Reset returns the controller to its initial state and clears the history.</p>
         <p>The demo uses all eight transitions from the generated Python model. It runs entirely in the browser. A trace illustrates one execution. The formal checks cover all legal executions.</p>
+        <p>Open the timing chart. The report counts from step 0. Try withdrawing the writer’s request at step 1. Does cancellation count as satisfaction? In this contract it does.</p>
         <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/verilog/FairArbiter.v">Generated Verilog</a>
       </aside>
     </section>

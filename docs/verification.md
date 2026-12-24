@@ -21,6 +21,24 @@ Open `build/FairArbiter.review.html` offline. `FairArbiter.proof.json` lists the
 
 Replay a query file with `z3 build/FairArbiter.rtl.smt2`. Read the expected answers in the comments. A feasible context should return `sat`, and a search for a violation should return `unsat`. The build also exports model, policy, step and Python queries when applicable, and a C harness for CBMC. See [formal semantics](semantics.md).
 
+## Read a timing chart
+
+`plainstep chart` creates an offline HTML review. The same viewer appears in `prove --report` and `compile --verified`. Plainstep draws the response window directly from each bounded requirement. For `within one step` the response can occur on the trigger step or on the following step. A later response misses that deadline.
+
+```sh
+plainstep chart examples/synthesis/arbiter.english -o build/arbiter.html
+plainstep chart examples/dual_fetch.english --trace examples/dual_fetch.jsonl -o build/fetch.html
+plainstep chart examples/overflow.english -o build/failure.html
+```
+
+The last command deliberately returns status 1. Open `build/failure.html` at step 3 to see the counter wrap from 3 to 0. A refuted requirement, an incomplete proof or a specification without safety checks still gets a report. A malformed trace or an observation that disagrees with the interpreter is an input error.
+
+Select a signal column or move the step slider. Outputs use the state before the update. Each deadline cell shows the earliest pending due step. A witness can end while a response is pending. A simulation illustrates one possible run, while the proof result at the top applies under the listed assumptions.
+
+On [the arbiter chart](https://ericcheng2222.github.io/Plainstep/slides/arbiter-review.html#timing), choose **Try different inputs**. Change the requests at any step, extend the simulation or restore the original. The viewer recomputes later values from the interpreter's transition table. The original proof, witnesses and counterexample stay unchanged. **Save trace** downloads JSON Lines for `plainstep run examples/synthesis/arbiter.english plainstep-trace.jsonl`.
+
+The editor appears when at least two input combinations are legal and the complete table fits within 16 raw input combinations, 64 chart rows and 256 reachable transitions including monitor history. Larger designs still support chart inspection, exact signal values and trace replay. Use `--trace` to supply other inputs. The viewer keeps wide integers as decimal strings and preserves their exact values in downloaded JSON Lines.
+
 ## Challenge the specification
 
 ```sh

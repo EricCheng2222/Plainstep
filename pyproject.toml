@@ -23,7 +23,7 @@ plainstep = "plainstep.cli:main"
 packages = ["plainstep"]
 
 [tool.setuptools.package-data]
-plainstep = ["*.html"]
+plainstep = ["*.html", "*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

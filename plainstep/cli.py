@@ -72,6 +72,13 @@ def arguments():
     )
     run = command("run", "Replay JSON Lines from reset, checking any supplied observations")
     run.add_argument("trace", nargs="?", default="-", help="JSONL file or - for stdin")
+    chart = command("chart", "Render timing windows and interactive trace charts in offline HTML")
+    chart.add_argument("--trace", type=Path, help="also replay and chart this JSON Lines file")
+    chart.add_argument("-o", "--out", type=Path, help="output HTML file (build/NAME.chart.html)")
+    chart.add_argument("--depth", type=positive, default=12, help="proof and witness depth")
+    chart.add_argument(
+        "--timeout", type=positive, default=5000, help="milliseconds per solver query"
+    )
     proof = command("prove", "Search for failures and examples, and prove safety by induction")
     proof.add_argument(
         "--depth", type=positive, default=12, help="maximum steps and induction order (default 12)"
@@ -278,6 +285,28 @@ def _run(model, stream):
     return int(failed)
 
 
+def _chart(args, document, source):
+    from .challenge import challenge_document
+    from .proof import prove
+    from .review import write_review
+
+    model = document.model
+    path = args.out or Path("build") / f"{model.name}.chart.html"
+    if path.resolve() in {p.resolve() for p in (args.spec, args.trace) if p}:
+        raise SpecError("choose separate paths for inputs and chart")
+    frames = None
+    if args.trace:
+        with args.trace.open(encoding="utf-8") as stream:
+            frames = list(replay(model, stream))
+    result = prove(model, args.depth, args.timeout)
+    print(result.summary(model))
+    probe = challenge_document(document, proof=result) if document.synthesis else None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_review(path, document, source, result, probe=probe, replayed=frames)
+    print(f"Chart written to {path}")
+    return int(result.status != "proved" or any(f.failures for f in frames or []))
+
+
 def main(argv=None):
     args = arguments().parse_args(argv)
     source = ""
@@ -358,6 +387,8 @@ def main(argv=None):
                 return _run(model, sys.stdin)
             with Path(args.trace).open(encoding="utf-8") as stream:
                 return _run(model, stream)
+        elif args.command == "chart":
+            return _chart(args, document, source)
         elif args.command == "prove":
             return _prove(args, document, source)
         elif args.command in ("prove-python", "prove-c"):

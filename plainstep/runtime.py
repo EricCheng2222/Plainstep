@@ -106,6 +106,21 @@ class Machine:
         self._history = {}
         self.index = 0
 
+    def position(self):
+        """Everything that affects future steps, including all outstanding triggers."""
+        return (
+            tuple(self.state[s.name] for s in self.model.states),
+            tuple(self._history.get(c.label, 0) for c in self.model.monitors),
+        )
+
+    def fork(self):
+        other = Machine(self.model)
+        other.state = self.state.copy()
+        other.pending = self.pending.copy()
+        other._history = self._history.copy()
+        other.index = self.index
+        return other
+
     def step(self, inputs: dict) -> Frame:
         m = self.model
         validate(m.inputs, inputs, "inputs")
