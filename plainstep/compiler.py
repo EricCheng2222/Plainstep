@@ -220,6 +220,8 @@ class Compilation:
     # The synthesized decisions and any memory used by their proven policy.
     policy_symbols: tuple[str, ...] = ()
     dependencies: dict[Path, str] = field(default_factory=dict)
+    # Architectural metadata for review. The closed IR contains the actual circuit.
+    ranges: dict[str, dict[str, tuple[int, int]]] = field(default_factory=dict)
 
     def dependency_hashes(self, spec):
         """Record the exact transitive inputs by project-relative path."""
@@ -253,13 +255,27 @@ def compile_document(
         from .behavior import lower_sentences
         from .english import English, _sentences
 
-        if not re.match(r"(?:\s|#[^\n]*)*this\b", source, re.I):
+        if not re.match(r"(?:\s|#[^\n]*)*(?:this\b|the\s+system\s+contains\b)", source, re.I):
             return Compilation(Checker(Parser(source).parse()).build())
         rows = list(_sentences(source))
-        if any(s.lower().startswith(("the system contains ", "include ")) for _, s in rows):
+        if rows and rows[0][1].lower().startswith("the system contains "):
+            rows.insert(0, (rows[0][0], "This specification describes a connected system"))
+        dependencies = {}
+        start = 2 if len(rows) > 1 and rows[1][1].lower().startswith("its purpose is ") else 1
+        if len(rows) > start and rows[start][1].lower().endswith('" for this behavior'):
+            from .composition import Library
+            from .templates import behavior
+
+            library = Library({}, base_dir, _stack, include_certificate, _resolver)
+            rows = behavior(rows, library)
+            dependencies = library.dependencies
+        if any(
+            s.lower().startswith(("the system contains ", "include ", 'use "')) for _, s in rows
+        ):
             from .composition import compose
 
-            return compose(rows, base_dir, _stack, include_certificate, _resolver)
+            document = compose(rows, base_dir, _stack, include_certificate, _resolver)
+            return replace(document, dependencies=dependencies | document.dependencies)
         interfaces = [r for r in rows if re.fullmatch(r"the .+ interface carries .+", r[1], re.I)]
         if interfaces:
             rows = [r for r in rows if r not in interfaces]
@@ -278,8 +294,8 @@ def compile_document(
         if interfaces:
             from .composition import declare_interfaces
 
-            return declare_interfaces(document, interfaces)
-        return document
+            document = declare_interfaces(document, interfaces)
+        return replace(document, dependencies=dependencies)
     except RecursionError:
         raise SpecError("expression or dependency chain is too deeply nested") from None
 

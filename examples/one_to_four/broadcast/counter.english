@@ -1,0 +1,10 @@
+This specification describes a pulse counter.
+Its purpose is to count pulses modulo sixteen.
+The system observes whether a pulse arrives.
+The system remembers the count as a four-bit unsigned number.
+Initially, the count is zero.
+When a pulse arrives, the count increases by one.
+Otherwise, the count stays the same.
+Whenever a pulse arrives, the count must increase by one.
+Whenever not (a pulse arrives), the count must stay the same.
+The event interface carries whether a pulse arrives.

@@ -1,0 +1,10 @@
+This specification describes an alarm.
+Its purpose is to remember the first pulse until reset.
+The system observes whether a pulse arrives.
+The system remembers whether the alarm is active or silent.
+Initially, the alarm is silent.
+When a pulse arrives, the alarm becomes active.
+Otherwise, the alarm stays the same.
+Whenever a pulse arrives, the alarm must become active.
+Whenever not (a pulse arrives), the alarm must stay the same.
+The event interface carries whether a pulse arrives.

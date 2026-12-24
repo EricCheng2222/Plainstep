@@ -1,0 +1,30 @@
+This specification describes a pulse hub.
+Its purpose is to notify two lights, a counter and an alarm at the same time.
+
+Include "source.english" as the event source.
+Include "indicator.english".
+Include "counter.english".
+Include "alarm.english".
+
+The system contains an event source called source.
+The system contains two indicators called front and rear.
+The system contains a counter called meter.
+The system contains an alarm called bell.
+All components share the same clock and reset.
+
+Treat front, rear, meter, and bell as listeners.
+For each listener, connect the event interface of the source to the event interface of that listener.
+
+Check the connections with arbitrary outputs from source.
+For each listener, require [a pulse arrives of that listener] is [a pulse arrives of the source].
+End of connection checks.
+
+Expose "a command arrives" of the source.
+Expose "the light is on" of the front as the front indicator is on.
+Expose "the light is on" of the rear as the rear indicator is on.
+Expose the count of the meter.
+Expose "the alarm is active" of the bell.
+
+Whenever a command arrives, the count must increase by one.
+Whenever a command arrives, the alarm must become active.
+Show an example where the alarm is active and the count is two and the front indicator is off.

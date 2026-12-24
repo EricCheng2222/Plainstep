@@ -41,6 +41,61 @@ uv run plainstep check build/ApbSubsystem.english --strict
 
 The compact connection and the [expanded English](../examples/expanded/APB_system.english) produce the same hardware. Expansion spells out individual wires, public ports and local definitions. It can travel as a single file. The expansion contains the lowered rules, so keep the original source for reviewing high-level choices, comments and preferences.
 
+## Name groups and repeat wires
+
+An instance declaration creates independent storage. A `Treat` sentence creates a name for an ordered list of existing instances. A group can contain different component types. Use two through 256 distinct instance names and a singular group name with a regular `s` plural.
+
+```english
+The system contains two indicators called front and rear.
+Treat front, rear, meter, and bell as listeners.
+For each listener, connect the event interface of the source to the event interface of that listener.
+```
+
+The [broadcast example](../examples/one_to_four/broadcast/fanout.english) sends one event to four listeners. The following forms also work for exposures and requirements. Membership and pair order come from the written list.
+
+| Form | Instances visited |
+| --- | --- |
+| `For each listener, ... that listener ...` | Each member once |
+| `For each adjacent pair of stages, ... the first stage ... the second stage ...` | Consecutive neighbors, with no wraparound |
+| `For each pair of stages, ...` | Each pair of different members once, in list order |
+| `For each ordered pair of stages, ...` | Both directions of every distinct pair |
+| `For each sender and receiver in order, ... that sender ... that receiver ...` | Corresponding members of two equal-size lists |
+| `For each sender and receiver, ...` | Every combination from the two lists |
+
+A direct wire cannot combine multiple drivers. Use a component with a declared combining rule, such as selecting the highest-priority request or adding two values. Feedback needs a state element. Use explicit wires for irregular graphs and mix them with repeated sentences as needed.
+
+## Name a connection pattern
+
+```english
+The system contains an APB master called controller.
+The system contains four peripherals called north, east, south, and west.
+Connect the controller to all four peripherals through an APB interconnect.
+Assign north addresses 0 through 4095.
+Assign east addresses 4096 through 8191.
+Assign south addresses 8192 through 12287.
+Assign west addresses 12288 through 16383.
+Unmapped accesses must return an error.
+At most one peripheral may be selected.
+```
+
+The [short document](../examples/APB_minimal.english) resolves `patterns/APB_interconnect.english` beside the source. The [pattern](../examples/patterns/APB_interconnect.english) selects default component types, sets the clock convention, checks pin names, requests a disjoint range per destination, and supplies an ordinary component definition. It controls which side inputs are exposed by default. Explicit wires and exposures take precedence. Other inputs must still be driven. In the [mixed design](../examples/APB_mixed.english) each peripheral has its own definition. A `Treat` sentence establishes their order.
+
+Use `Use "path.english" as the name pattern.` for a local alias. The same [pattern mechanism](patterns.md) connects the classifier to counters in a [software service](../examples/software/ticket_counts.english). A pattern can bind one instance or a group on either side. The pattern name carries no protocol semantics in the compiler.
+
+## Verify the connections independently
+
+An expression in brackets refers to a single input or output of a direct child. This allows claims about private wires without adding ports to the public API. Use a register observation with `Expose` for state. Assumptions must still use public inputs.
+
+```english
+Check the connections with arbitrary outputs from source.
+For each listener, require [a pulse arrives of that listener] is [a pulse arrives of the source].
+End of connection checks.
+```
+
+Each `Require` inside the block participates in the normal system proof. A second query cuts the listed components at their outputs. It replaces those outputs with arbitrary values of their declared types, leaves all actual wires in place, and checks the requirements for every typed state and input. For example, two signals can always agree in the supplied implementation while representing different channels. The separate query can tell which one drives a receiver.
+
+Use unconditional, same-step `Require` sentences in a block. Use ordinary system claims outside the block for transitions, deadlines, assumptions and scenario witnesses. The independent check survives `expand` and hierarchical reuse. Both ordinary and verified builds refuse a failed connection check.
+
 ## Import a definition once
 
 `Include "ip/buffer.english" as the buffer.` binds the local name `buffer`. It creates no hardware. Each `The system contains a buffer called ...` sentence creates an independent instance. Two buffers can have the same internal register names, initial values and claims.

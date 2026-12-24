@@ -1,0 +1,7 @@
+This specification describes an event source.
+Its purpose is to send the same pulse to all listeners.
+The system observes whether a command arrives.
+The system reports whether a pulse arrives.
+A pulse arrives exactly when a command arrives.
+Require (a pulse arrives) is (a command arrives).
+The event interface carries whether a pulse arrives.

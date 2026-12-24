@@ -1,0 +1,31 @@
+This specification describes a room booking service.
+Its purpose is to reserve one room, accept repeated bookings from its owner and let only the owner cancel.
+
+The system observes the action, which can be book or cancel.
+The system observes the guest number as an eight-bit unsigned number.
+Assume that the guest number is at least one.
+
+The system remembers the owner as an eight-bit unsigned number.
+Initially, the owner is zero.
+The system reports whether the room is free or occupied.
+The system reports whether the request succeeds.
+
+The room is free exactly when the owner is zero.
+The guest owns the booking exactly when the guest number equals the owner.
+The request succeeds exactly when the guest owns the booking or (the action is book and the room is free).
+
+When the action is book and the room is free, the owner becomes the guest number.
+Otherwise, when the action is cancel and the guest owns the booking, the owner becomes zero.
+Otherwise, the owner stays the same.
+
+Require (the room is occupied) is (the owner is greater than zero).
+Whenever the action is book and the room is free, require the request succeeds.
+Whenever the guest number equals the owner, require the request succeeds.
+Whenever the action is cancel and the guest number differs from the owner, require not (the request succeeds).
+Whenever the room is occupied and the guest number differs from the owner, require not (the request succeeds).
+Whenever the action is book and the request succeeds, the owner must become the guest number.
+Whenever the action is cancel and the request succeeds, the owner must become zero.
+Whenever not (the request succeeds), the owner must stay the same.
+
+Show an example where the action is book and the room is occupied and the request succeeds.
+Show an example where the action is cancel and the room is occupied and not (the request succeeds).

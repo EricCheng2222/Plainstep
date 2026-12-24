@@ -240,6 +240,10 @@ def _trace(path, frames):
 
 def _tree(document, args):
     def visit(model, indent):
+        if windows := document.ranges.get(model.name):
+            print(f"{indent}Assigned ranges (inclusive)")
+            for name, (first, last) in windows.items():
+                print(f"{indent}  {name} {first} through {last}")
         for child in model.instances:
             print(f"{indent}{child.name} ({child.model.name})")
             visit(child.model, indent + "  ")
@@ -270,6 +274,8 @@ def _inspect(document, depth=12, timeout=5000, *, strict=False, building=False):
         # A raw build can be useful for simulation without requirements.
         # Never emit a composed design under a failed or unproved contract.
         return int(not building or (bool(model.instances) and result.status != "no-checks"))
+    if result.connections and not building:
+        print("Connections PROVED", result.connections.detail, file=stream)
     missing = result.missing(model)
     for label in missing:
         print(f"UNWITNESSED in {depth} steps — {label}", file=stream)
@@ -342,6 +348,11 @@ def _prove(args, document, source):
         else:
             print(f"UNWITNESSED {kind} {goal.label!r} in {result.depth} steps")
     comparisons = []
+    if result.connections:
+        if result.connections.status == "proved":
+            print("Connections PROVED", result.connections.detail)
+        digest = sha256(document.expanded.encode()).hexdigest()
+        comparisons.append(("Connections", "expanded English", digest, result.connections))
     for language, path in (
         ("Python", args.python),
         ("C", args.c),

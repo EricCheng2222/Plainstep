@@ -62,7 +62,13 @@ def verified_build(document, source, spec, out, target, *, depth, timeout_ms, ch
         def artifact(suffix):
             return stage / (m.name + suffix)
 
-        result = prove(m, depth, timeout_ms, artifact(".model.smt2"))
+        result = prove(
+            m,
+            depth,
+            timeout_ms,
+            artifact(".model.smt2"),
+            connection_smt2=artifact(".connections.smt2"),
+        )
         print(result.summary(m))
         if result.status != "proved":
             return 1
@@ -87,6 +93,10 @@ def verified_build(document, source, spec, out, target, *, depth, timeout_ms, ch
             raise SpecError("serialized IR differs from the proved model")
         digests = {p: _digest(p) for p in generated}
         comparisons = []
+        if result.connections:
+            print("Connections PROVED", result.connections.detail)
+            path = artifact(".expanded.english")
+            comparisons.append(("Connections", path.name, _digest(path), result.connections))
 
         def check(label, suffix, fn, evidence, **kwargs):
             path = artifact(suffix)
@@ -152,6 +162,11 @@ def verified_build(document, source, spec, out, target, *, depth, timeout_ms, ch
                 "X/Z are unknown masks. Timing, analog effects and tri-state resolution are excluded.",
             ],
         }
+        if document.ranges:
+            evidence["ranges"] = {
+                name: {key: dict(first=first, last=last) for key, (first, last) in windows.items()}
+                for name, windows in document.ranges.items()
+            }
         manifest = artifact(".proof.json")
         manifest.write_text(
             json.dumps(evidence, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"

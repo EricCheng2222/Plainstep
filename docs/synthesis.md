@@ -117,7 +117,7 @@ See [the writing guide](english.md) and [grammar](plainstep.ebnf) for the exact 
 4. At each remaining reachable decision, choose the highest-priority action that stays safe. Turn the selected decisions into ordered English rules. Remove unused waiting counters and simplify guards.
 5. Parse the expanded English again. Check the resulting rules against the original obligations and selected actions, with every raw input symbolic. Check the priorities against a separate, freely chosen alternative. Emission requires a successful [certificate check](semantics.md#controller-synthesis).
 
-The stream and pipeline forms in the [architecture guide](architecture.md) have fixed expansion rules for their operations. The controller solver works on the general sentence language. It has no scheduling, shipping or display templates. The expanded document contains a concrete implementation and its hard checks. Keep the original document to retain the preferences and re-synthesize after edits.
+The stream and pipeline examples in the [architecture guide](architecture.md) declare their own [expansion patterns](patterns.md). A pattern describes how to generate ordinary sentences. Synthesis chooses among behaviors permitted by the requirements. The expanded document contains a concrete implementation and its hard checks. Keep the original document to retain the preferences and re-synthesize after edits.
 
 ## Reproduce a review
 

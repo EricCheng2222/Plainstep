@@ -629,7 +629,8 @@ def test_high_level_specs_can_also_declare_interfaces():
     source = (EXAMPLES / "dual_fetch.english").read_text()
     doc = compile_document(
         source
-        + "The redirect interface carries whether a redirect is active and the target address."
+        + "The redirect interface carries whether a redirect is active and the target address.",
+        base_dir=EXAMPLES,
     )
     assert doc.model.interfaces["redirect"] == ("redirect_is_active", "target_address")
     assert compile_text(doc.expanded).interfaces == doc.model.interfaces

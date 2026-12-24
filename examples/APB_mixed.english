@@ -1,0 +1,38 @@
+This specification describes a mixed APB system.
+Its purpose is to let one controller access four different peripheral types.
+
+Include "APB_master.english" as the APB master.
+Include "APB_slave.english" as the register bank.
+Include "one_to_four/APB_id.english" as the identifier.
+Include "one_to_four/APB_mailbox.english" as the mailbox.
+Include "one_to_four/APB_status.english" as the status port.
+
+The system contains an APB master called controller.
+The system contains a register bank called north.
+The system contains an identifier called east.
+The system contains a mailbox called south.
+The system contains a status port called west.
+
+Treat north, east, south, and west as peripherals.
+Connect the controller to all four peripherals
+through an APB interconnect.
+
+Assign north addresses 0 through 4095.
+Assign east addresses 4096 through 8191.
+Assign south addresses 8192 through 12287.
+Assign west addresses 12288 through 16383.
+
+Unmapped accesses must return an error.
+At most one peripheral may be selected.
+
+# Public observations for independent integration tests.
+Expose the control register of the north as the north control.
+Expose the scratch register of the north as the north scratch.
+Expose the message of the south.
+Expose the status word of the west.
+
+Whenever the response is an error, the north control must stay the same.
+Whenever the response is an error, the north scratch must stay the same.
+Whenever the response is an error, the message must stay the same.
+Whenever the response is an error, the read result must equal zero.
+Show an example where a response is valid and a request is valid.

@@ -11,13 +11,13 @@ This specification describes a visitor counter.
 Its purpose is to count visitors in a room with space for ten people.
 ```
 
-The title is required. The purpose is an optional single sentence immediately after it. Only the purpose may contain free prose. A period ends a sentence. A sentence can span lines. Letter case and repeated whitespace are insignificant for matching terms. A `#` starts a comment through the end of the line.
+Start with a title. A composition beginning directly with `The system contains` gets the default title `ConnectedSystem`. Give reusable modules distinct titles. The purpose is an optional single sentence immediately after the title. Only the purpose may contain free prose. A period ends a sentence. A sentence can span lines. Letter case and repeated whitespace are insignificant for matching terms. A `#` starts a comment through the end of the line.
 
 Use words joined by spaces or hyphens for names. Repeat the same phrase including its article. “The incoming word” and “an incoming word” are distinct wording and cannot be declared as two values with the same normalized name. Pronouns have no implicit referent. Avoid the operator words `and`, `or`, `not`, `plus`, `minus`, `times`, `equals`, `exactly` and `must` in names.
 
 ## Choose the level of detail
 
-After the title and optional purpose, choose a composition, an ordered stream, a pipeline or a collection of declarations and rules. In the last form, explicit definitions and decisions left to the compiler can coexist. Run `plainstep expand FILE` to see the complete deterministic rules or save them as another compilable document. Run `plainstep explain FILE` for the typed model's interpretation. Both commands leave the source intact.
+After the title and optional purpose, write a composition, ordinary declarations and rules, or a reference to a [project-defined behavior pattern](patterns.md). Explicit definitions and decisions left to the solver can coexist. Run `plainstep expand FILE` to see the complete deterministic rules or save them as another compilable document. Run `plainstep explain FILE` for the typed model's interpretation. Both commands leave the source intact.
 
 ### Composing components
 
@@ -27,6 +27,8 @@ Use `plainstep tree FILE --wires` to inspect directions. Run `plainstep check FI
 
 ### Ordered streams
 
+The example opts into its vocabulary with `Use "patterns/ordered_stream.english" for this behavior.` The [pattern](../examples/patterns/ordered_stream.english) supplies the following conventions.
+
 Use [dual fetch](../examples/dual_fetch.english) as a starting point. Its seven sentences specify the fetch limit, handling of gaps, item width, address range, buffering, delivery order and redirect policy. Keep the sentence order. You can rename the items and consumer. Use single words or hyphenated names, with plurals formed by adding `s`. For example, a stream can deliver samples to playback.
 
 Fetch and delivery widths can differ. Each ranges from one to four items per cycle. A buffer holds one to eight items and must fit one complete batch in either direction. Word and address widths range from 1 to 256 bits. There must be more distinct addresses than buffer entries so that pointer distance uniquely represents occupancy. Addresses wrap.
@@ -34,6 +36,8 @@ Fetch and delivery widths can differ. Each ranges from one to four items per cyc
 One cycle consumes as many of the oldest buffered items as the consumer accepts. Its capacity is a choice starting at `blocked` (zero), followed by `single`, `double`, `triple` and `quadruple` up to the configured limit. In the same cycle, the fetch unit fills available space from consecutive ready ports in order. The new items appear next cycle. A redirect takes priority over all transfers, clears the buffer and restarts at the supplied target.
 
 ### Pipelines
+
+The example selects `Use "patterns/staged_execution.english" for this behavior.` The [pattern](../examples/patterns/staged_execution.english) defines the following scheduling policy.
 
 Use the [accumulator CPU](../examples/accumulator.english) to specify a sequence of at least two distinct stages. The first stage reads an externally supplied item at the current address. Each subsequent stage receives the preceding stage's item on an advancing edge. All occupied stages work concurrently. A stall holds the entire pipeline, including its address and architectural quantities. Reset starts with no pending items.
 

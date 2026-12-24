@@ -1,0 +1,79 @@
+This specification describes a four-port APB router.
+Its purpose is to map four adjacent 4096-byte windows to peripherals with local addresses.
+
+# Upstream interface.
+The system observes whether PSEL.
+The system observes whether PENABLE.
+The system observes whether PWRITE.
+The system observes PADDR as a 32-bit unsigned number.
+The system observes PWDATA as a 32-bit unsigned number.
+The system reports whether PREADY.
+The system reports whether PSLVERR.
+The system reports PRDATA as a 32-bit unsigned number.
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+
+# Every peripheral sees the same enable, direction and write data.
+The system reports whether shared PENABLE.
+The system reports whether shared PWRITE.
+The system reports shared PWDATA as a 32-bit unsigned number.
+Shared PENABLE exactly when PENABLE.
+Shared PWRITE exactly when PWRITE.
+Shared PWDATA equals PWDATA.
+Require (shared PENABLE) is (PENABLE).
+Require (shared PWRITE) is (PWRITE).
+Shared PWDATA must equal PWDATA.
+
+# Selection and return signals are private to each port.
+Treat north, east, south, and west as targets.
+For each target, the system reports whether that target is selected.
+For each target, the system reports that target address as a 32-bit unsigned number.
+For each target, the system observes whether that target PREADY.
+For each target, the system observes whether that target PSLVERR.
+For each target, the system observes that target PRDATA as a 32-bit unsigned number.
+
+North is selected exactly when PSEL and PADDR is less than 4096.
+East is selected exactly when PSEL and PADDR is at least 4096 and PADDR is less than 8192.
+South is selected exactly when PSEL and PADDR is at least 8192 and PADDR is less than 12288.
+West is selected exactly when PSEL and PADDR is at least 12288 and PADDR is less than 16384.
+
+# Only the selected peripheral samples its local address.
+North address equals PADDR.
+East address equals PADDR minus 4096.
+South address equals PADDR minus 8192.
+West address equals PADDR minus 12288.
+
+# A missing target completes with an error on the access cycle.
+An access is active exactly when PSEL and PENABLE.
+An address is unmapped exactly when PADDR is at least 16384.
+For each target, that target is ready exactly when that target is selected and that target PREADY.
+For each target, that target has failed exactly when that target is selected and that target PSLVERR.
+PREADY exactly when an access is active and (an address is unmapped or north is ready or east is ready or south is ready or west is ready).
+PSLVERR exactly when PREADY and (an address is unmapped or north has failed or east has failed or south has failed or west has failed).
+A read succeeds exactly when PREADY and not (PSLVERR) and not (PWRITE).
+Report PRDATA as follows.
+When a read succeeds and north is selected, report north PRDATA.
+Otherwise, when a read succeeds and east is selected, report east PRDATA.
+Otherwise, when a read succeeds and south is selected, report south PRDATA.
+Otherwise, when a read succeeds and west is selected, report west PRDATA.
+Otherwise, report zero.
+
+# Independent requirements on the address map and response.
+At most one target may be selected.
+Whenever PSEL and PADDR is less than 16384, exactly one target must be selected.
+Whenever not (PSEL) or PADDR is at least 16384, at most zero targets may be selected.
+Whenever north is selected, require PADDR is at most 4095.
+Whenever east is selected, require PADDR is greater than 4095 and PADDR is at most 8191.
+Whenever south is selected, require PADDR is greater than 8191 and PADDR is at most 12287.
+Whenever west is selected, require PADDR is greater than 12287 and PADDR is at most 16383.
+North address must equal PADDR.
+East address plus 4096 must equal PADDR.
+South address plus 8192 must equal PADDR.
+West address plus 12288 must equal PADDR.
+
+For each target, whenever that target is selected and PENABLE, require PREADY is (that target PREADY).
+For each target, whenever that target is selected and PREADY, require PSLVERR is (that target PSLVERR).
+For each target, whenever that target is selected and a read succeeds, PRDATA must equal that target PRDATA.
+Whenever not (an access is active), require not (PREADY).
+Whenever not (PREADY), require not (PSLVERR).
+Whenever an access is active and an address is unmapped, require PREADY and PSLVERR.
+Whenever not (a read succeeds), PRDATA must equal zero.

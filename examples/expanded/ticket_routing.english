@@ -1,0 +1,18 @@
+This specification describes a ticket router.
+Its purpose is to send each support ticket to one queue even when several teams could help.
+The system observes whether an outage is reported.
+The system observes whether the customer needs account help.
+The system observes whether the question concerns an invoice.
+The system reports the queue, which can be incident response, account support, billing, or general support.
+Whenever an outage is reported, the queue must be incident response.
+The queue is incident response only when an outage is reported.
+The queue is account support only when the customer needs account help.
+The queue is billing only when the question concerns an invoice.
+Show an example where an outage is reported and the customer needs account help and the queue is incident response.
+Show an example where the customer needs account help and the question concerns an invoice and the queue is account support.
+Show an example where the queue is general support.
+Report the queue as follows.
+When an outage is not reported and not (the customer needs account help) and not (the question concerns an invoice), report general support.
+Otherwise, when an outage is not reported and not (the customer needs account help), report billing.
+Otherwise, when an outage is not reported, report account support.
+Otherwise, report incident response.

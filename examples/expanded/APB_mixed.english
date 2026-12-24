@@ -1,0 +1,386 @@
+This specification describes a mixed APB system.
+Its purpose is to let one controller access four different peripheral types.
+The system contains an APB master called controller.
+The system contains a register bank called north.
+The system contains an identifier called east.
+The system contains a mailbox called south.
+The system contains a status port called west.
+The system contains a mixed apb system decoder called decoder.
+All components share the same clock and reset.
+Expose "the control register" of the north as the north control.
+Expose "the scratch register" of the north as the north scratch.
+Expose "the message" of the south.
+Expose "the status word" of the west.
+Connect "psel" of the controller to "psel" of the decoder.
+Connect "penable" of the controller to "penable" of the decoder.
+Connect "pwrite" of the controller to "pwrite" of the decoder.
+Connect "paddr" of the controller to "paddr" of the decoder.
+Connect "pwdata" of the controller to "pwdata" of the decoder.
+Connect "pready" of the decoder to "pready" of the controller.
+Connect "pslverr" of the decoder to "pslverr" of the controller.
+Connect "prdata" of the decoder to "prdata" of the controller.
+Connect "north is selected" of the decoder to "psel" of the north.
+Connect "shared penable" of the decoder to "penable" of the north.
+Connect "shared pwrite" of the decoder to "pwrite" of the north.
+Connect "north address" of the decoder to "paddr" of the north.
+Connect "shared pwdata" of the decoder to "pwdata" of the north.
+Connect "pready" of the north to "north pready" of the decoder.
+Connect "pslverr" of the north to "north pslverr" of the decoder.
+Connect "prdata" of the north to "north prdata" of the decoder.
+Connect "east is selected" of the decoder to "psel" of the east.
+Connect "shared penable" of the decoder to "penable" of the east.
+Connect "shared pwrite" of the decoder to "pwrite" of the east.
+Connect "east address" of the decoder to "paddr" of the east.
+Connect "shared pwdata" of the decoder to "pwdata" of the east.
+Connect "pready" of the east to "east pready" of the decoder.
+Connect "pslverr" of the east to "east pslverr" of the decoder.
+Connect "prdata" of the east to "east prdata" of the decoder.
+Connect "south is selected" of the decoder to "psel" of the south.
+Connect "shared penable" of the decoder to "penable" of the south.
+Connect "shared pwrite" of the decoder to "pwrite" of the south.
+Connect "south address" of the decoder to "paddr" of the south.
+Connect "shared pwdata" of the decoder to "pwdata" of the south.
+Connect "pready" of the south to "south pready" of the decoder.
+Connect "pslverr" of the south to "south pslverr" of the decoder.
+Connect "prdata" of the south to "south prdata" of the decoder.
+Connect "west is selected" of the decoder to "psel" of the west.
+Connect "shared penable" of the decoder to "penable" of the west.
+Connect "shared pwrite" of the decoder to "pwrite" of the west.
+Connect "west address" of the decoder to "paddr" of the west.
+Connect "shared pwdata" of the decoder to "pwdata" of the west.
+Connect "pready" of the west to "west pready" of the decoder.
+Connect "pslverr" of the west to "west pslverr" of the decoder.
+Connect "prdata" of the west to "west prdata" of the decoder.
+Expose "a request is valid" of the controller.
+Expose "the request is a write" of the controller.
+Expose "the requested address" of the controller.
+Expose "the requested data" of the controller.
+Expose "the master is ready" of the controller.
+Expose "a response is valid" of the controller.
+Expose "the response is an error" of the controller.
+Expose "the read result" of the controller.
+Expose "the peripheral is ready" of the north as the north port is ready.
+Expose "the peripheral is ready" of the east as the east port is ready.
+Expose "the peripheral is ready" of the south as the south port is ready.
+Expose "the peripheral is ready" of the west as the west port is ready.
+Whenever the response is an error, the north control must stay the same.
+Whenever the response is an error, the north scratch must stay the same.
+Whenever the response is an error, the message must stay the same.
+Whenever the response is an error, the read result must equal zero.
+Show an example where a response is valid and a request is valid.
+Check the connections with arbitrary outputs from controller, north, east, south, and west.
+Require [PADDR of the north] plus 0 is [PADDR of the controller].
+Require [PSEL of the north] is ([PSEL of the controller] and [PADDR of the north] is at most 4095).
+Require [PENABLE of the north] is [PENABLE of the controller].
+Require [PWRITE of the north] is [PWRITE of the controller].
+Require [PWDATA of the north] is [PWDATA of the controller].
+Require not ([PSEL of the north] and [PENABLE of the north]) or ([PREADY of the controller] is [PREADY of the north]).
+Require not ([PSEL of the north] and [PREADY of the controller]) or ([PSLVERR of the controller] is [PSLVERR of the north]).
+Require not ([PSEL of the north] and [PREADY of the controller] and not ([PSLVERR of the controller]) and not ([PWRITE of the controller])) or ([PRDATA of the controller] is [PRDATA of the north]).
+Require [PADDR of the east] plus 4096 is [PADDR of the controller].
+Require [PSEL of the east] is ([PSEL of the controller] and [PADDR of the east] is at most 4095).
+Require [PENABLE of the east] is [PENABLE of the controller].
+Require [PWRITE of the east] is [PWRITE of the controller].
+Require [PWDATA of the east] is [PWDATA of the controller].
+Require not ([PSEL of the east] and [PSEL of the north]).
+Require not ([PSEL of the east] and [PENABLE of the east]) or ([PREADY of the controller] is [PREADY of the east]).
+Require not ([PSEL of the east] and [PREADY of the controller]) or ([PSLVERR of the controller] is [PSLVERR of the east]).
+Require not ([PSEL of the east] and [PREADY of the controller] and not ([PSLVERR of the controller]) and not ([PWRITE of the controller])) or ([PRDATA of the controller] is [PRDATA of the east]).
+Require [PADDR of the south] plus 8192 is [PADDR of the controller].
+Require [PSEL of the south] is ([PSEL of the controller] and [PADDR of the south] is at most 4095).
+Require [PENABLE of the south] is [PENABLE of the controller].
+Require [PWRITE of the south] is [PWRITE of the controller].
+Require [PWDATA of the south] is [PWDATA of the controller].
+Require not ([PSEL of the south] and [PSEL of the north]).
+Require not ([PSEL of the south] and [PSEL of the east]).
+Require not ([PSEL of the south] and [PENABLE of the south]) or ([PREADY of the controller] is [PREADY of the south]).
+Require not ([PSEL of the south] and [PREADY of the controller]) or ([PSLVERR of the controller] is [PSLVERR of the south]).
+Require not ([PSEL of the south] and [PREADY of the controller] and not ([PSLVERR of the controller]) and not ([PWRITE of the controller])) or ([PRDATA of the controller] is [PRDATA of the south]).
+Require [PADDR of the west] plus 12288 is [PADDR of the controller].
+Require [PSEL of the west] is ([PSEL of the controller] and [PADDR of the west] is at most 4095).
+Require [PENABLE of the west] is [PENABLE of the controller].
+Require [PWRITE of the west] is [PWRITE of the controller].
+Require [PWDATA of the west] is [PWDATA of the controller].
+Require not ([PSEL of the west] and [PSEL of the north]).
+Require not ([PSEL of the west] and [PSEL of the east]).
+Require not ([PSEL of the west] and [PSEL of the south]).
+Require not ([PSEL of the west] and [PENABLE of the west]) or ([PREADY of the controller] is [PREADY of the west]).
+Require not ([PSEL of the west] and [PREADY of the controller]) or ([PSLVERR of the controller] is [PSLVERR of the west]).
+Require not ([PSEL of the west] and [PREADY of the controller] and not ([PSLVERR of the controller]) and not ([PWRITE of the controller])) or ([PRDATA of the controller] is [PRDATA of the west]).
+Require not ([PREADY of the controller]) or ([PSEL of the controller] and [PENABLE of the controller]).
+Require not ([PSLVERR of the controller]) or [PREADY of the controller].
+Require [PRDATA of the controller] is zero or ([PREADY of the controller] and not ([PSLVERR of the controller]) and not ([PWRITE of the controller])).
+Require not ([PSEL of the controller] and [PENABLE of the controller] and not ([psel of the north] or [psel of the east] or [psel of the south] or [psel of the west])) or ([PREADY of the controller] and [PSLVERR of the controller] and [PRDATA of the controller] is zero).
+End of connection checks.
+The request interface carries whether a request is valid, whether the request is a write, the requested address, the requested data, whether the master is ready, whether a response is valid, whether the response is an error, and the read result.
+
+The definition of apb master follows.
+This specification describes an APB master.
+Its purpose is to carry one request at a time to an APB peripheral and accept the next request on the completion edge.
+The system observes whether a request is valid.
+The system observes whether the request is a write or a read.
+The system observes the requested address as a 32-bit unsigned number.
+The system observes the requested data as a 32-bit unsigned number.
+The system reports whether the master is ready.
+The system reports whether a response is valid.
+The system reports whether the response is an error.
+The system reports the read result as a 32-bit unsigned number.
+The system reports whether PSEL.
+The system reports whether PENABLE.
+The system reports whether PWRITE.
+The system reports PADDR as a 32-bit unsigned number.
+The system reports PWDATA as a 32-bit unsigned number.
+The system observes whether PREADY.
+The system observes whether PSLVERR.
+The system observes PRDATA as a 32-bit unsigned number.
+The system remembers the phase, which can be idle, setup, or access.
+Initially, the phase is idle.
+The system remembers the address as a 32-bit unsigned number.
+Initially, the address is zero.
+The system remembers the data as a 32-bit unsigned number.
+Initially, the data is zero.
+The system remembers whether the operation is a write or a read.
+Initially, the operation is a read.
+PSEL exactly when the phase is not idle.
+PENABLE exactly when the phase is access.
+PWRITE exactly when the operation is a write.
+PADDR equals the address.
+PWDATA equals the data.
+A response is valid exactly when PENABLE and PREADY.
+The response is an error exactly when a response is valid and PSLVERR.
+The master is ready exactly when the phase is idle or a response is valid.
+A request is accepted exactly when a request is valid and the master is ready.
+A read succeeds exactly when a response is valid and not (PSLVERR) and the operation is a read.
+Report the read result as follows.
+When a read succeeds, report PRDATA.
+Otherwise, report zero.
+When a request is accepted, the phase becomes setup.
+Otherwise, when the phase is setup, the phase becomes access.
+Otherwise, when a response is valid, the phase becomes idle.
+Otherwise, the phase stays the same.
+When a request is accepted, the address becomes the requested address.
+Otherwise, the address stays the same.
+When a request is accepted, the data becomes the requested data.
+Otherwise, the data stays the same.
+When a request is accepted and the request is a write, the operation becomes a write.
+Otherwise, when a request is accepted, the operation becomes a read.
+Otherwise, the operation stays the same.
+Require PSEL is (the phase is not idle).
+Require PENABLE is (the phase is access).
+Require PWRITE is (the operation is a write).
+PADDR must equal the address.
+PWDATA must equal the data.
+Require (a response is valid) is (PSEL and PENABLE and PREADY).
+Require (the response is an error) is (PSEL and PENABLE and PREADY and PSLVERR).
+Require (the master is ready) is ((the phase is idle) or ((the phase is access) and PREADY)).
+Whenever a read succeeds, the read result must equal PRDATA.
+Whenever not (a read succeeds), the read result must equal zero.
+Whenever a request is accepted, the phase must become setup.
+Whenever a request is accepted, the address must become the requested address.
+Whenever a request is accepted, the data must become the requested data.
+Whenever a request is accepted and the request is a write, the operation must become a write.
+Whenever a request is accepted and the request is a read, the operation must become a read.
+Whenever the phase is setup, the phase must become access.
+Whenever PENABLE and not (PREADY), the phase must stay the same.
+Whenever the master is ready and a request is not valid, the phase must become idle.
+Whenever not (a request is accepted), the address must stay the same.
+Whenever not (a request is accepted), the data must stay the same.
+Whenever not (a request is accepted), the operation must stay the same.
+Show an example where PENABLE and not (PREADY) and PWRITE.
+Show an example where a response is valid and a request is accepted.
+Show an example where a read succeeds and PRDATA is not zero.
+Show an example where the response is an error.
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+The request interface carries whether a request is valid, whether the request is a write, the requested address, the requested data, whether the master is ready, whether a response is valid, whether the response is an error, and the read result.
+End of definition.
+
+The definition of register bank follows.
+This specification describes an APB slave.
+Its purpose is to expose two read-write registers at byte addresses zero and four and reject every other address.
+The system observes whether PSEL.
+The system observes whether PENABLE.
+The system observes whether PWRITE.
+The system observes PADDR as a 32-bit unsigned number.
+The system observes PWDATA as a 32-bit unsigned number.
+The system observes whether the peripheral is ready.
+The system reports whether PREADY.
+The system reports whether PSLVERR.
+The system reports PRDATA as a 32-bit unsigned number.
+The system remembers the control register as a 32-bit unsigned number.
+Initially, the control register is zero.
+The system remembers the scratch register as a 32-bit unsigned number.
+Initially, the scratch register is zero.
+An access is active exactly when PSEL and PENABLE.
+PREADY exactly when an access is active and the peripheral is ready.
+The address is mapped exactly when PADDR is zero or PADDR is four.
+PSLVERR exactly when PREADY and the address is not mapped.
+A write completes exactly when PREADY and PWRITE and the address is mapped.
+A read completes exactly when PREADY and not (PWRITE) and the address is mapped.
+Report PRDATA as follows.
+When a read completes and PADDR is zero, report the control register.
+Otherwise, when a read completes, report the scratch register.
+Otherwise, report zero.
+When a write completes and PADDR is zero, the control register becomes PWDATA.
+Otherwise, the control register stays the same.
+When a write completes and PADDR is four, the scratch register becomes PWDATA.
+Otherwise, the scratch register stays the same.
+Require PREADY is (PSEL and PENABLE and the peripheral is ready).
+Require PSLVERR is (PSEL and PENABLE and PREADY and PADDR is not zero and PADDR is not four).
+Whenever PSEL and PENABLE and PREADY and PWRITE and PADDR is zero, the control register must become PWDATA.
+Whenever PSEL and PENABLE and PREADY and PWRITE and PADDR is four, the scratch register must become PWDATA.
+Whenever not (PREADY and PWRITE and PADDR is zero), the control register must stay the same.
+Whenever not (PREADY and PWRITE and PADDR is four), the scratch register must stay the same.
+Whenever PREADY and not (PWRITE) and PADDR is zero, PRDATA must equal the control register.
+Whenever PREADY and not (PWRITE) and PADDR is four, PRDATA must equal the scratch register.
+Whenever not (a read completes), PRDATA must equal zero.
+Show an example where an access is active and not (PREADY) and PWRITE.
+Show an example where a read completes and PRDATA is not zero.
+Show an example where PSLVERR and PWRITE.
+Show an example where PSLVERR and not (PWRITE).
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+The wait control interface carries whether the peripheral is ready.
+End of definition.
+
+The definition of identifier follows.
+This specification describes an APB device identifier.
+Its purpose is to answer a read at local address zero and reject other requests.
+The system observes whether PSEL.
+The system observes whether PENABLE.
+The system observes whether PWRITE.
+The system observes PADDR as a 32-bit unsigned number.
+The system observes PWDATA as a 32-bit unsigned number.
+The system observes whether the peripheral is ready.
+The system reports whether PREADY.
+The system reports whether PSLVERR.
+The system reports PRDATA as a 32-bit unsigned number.
+PREADY exactly when PSEL and PENABLE and the peripheral is ready.
+PSLVERR exactly when PREADY and (PWRITE or PADDR is not zero).
+Require PREADY is (PSEL and PENABLE and the peripheral is ready).
+Require PSLVERR is (PREADY and not (not (PWRITE) and PADDR is zero)).
+Report PRDATA as follows.
+When PREADY and not (PSLVERR), report 305419896.
+Otherwise, report zero.
+Whenever PREADY and not (PSLVERR), PRDATA must equal 305419896.
+Whenever not (PREADY) or PSLVERR, PRDATA must equal zero.
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+End of definition.
+
+The definition of mailbox follows.
+This specification describes an APB mailbox.
+Its purpose is to retain one message at local address zero for the next reader.
+The system observes whether PSEL.
+The system observes whether PENABLE.
+The system observes whether PWRITE.
+The system observes PADDR as a 32-bit unsigned number.
+The system observes PWDATA as a 32-bit unsigned number.
+The system observes whether the peripheral is ready.
+The system reports whether PREADY.
+The system reports whether PSLVERR.
+The system reports PRDATA as a 32-bit unsigned number.
+PREADY exactly when PSEL and PENABLE and the peripheral is ready.
+PSLVERR exactly when PREADY and PADDR is not zero.
+Require PREADY is (PSEL and PENABLE and the peripheral is ready).
+Require PSLVERR is (PREADY and PADDR is not zero).
+The system remembers the message as a 32-bit unsigned number.
+Initially, the message is zero.
+A read succeeds exactly when PREADY and not (PSLVERR) and not (PWRITE).
+Report PRDATA as follows.
+When a read succeeds, report the message.
+Otherwise, report zero.
+When PREADY and not (PSLVERR) and PWRITE, the message becomes PWDATA.
+Otherwise, the message stays the same.
+Whenever PREADY and PWRITE and PADDR is zero, the message must become PWDATA.
+Whenever not (PREADY) or PSLVERR or not (PWRITE), the message must stay the same.
+Whenever a read succeeds, PRDATA must equal the message.
+Whenever not (a read succeeds), PRDATA must equal zero.
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+End of definition.
+
+The definition of status port follows.
+This specification describes an APB status port.
+Its purpose is to answer a read at local address zero and reject other requests.
+The system observes whether PSEL.
+The system observes whether PENABLE.
+The system observes whether PWRITE.
+The system observes PADDR as a 32-bit unsigned number.
+The system observes PWDATA as a 32-bit unsigned number.
+The system observes whether the peripheral is ready.
+The system reports whether PREADY.
+The system reports whether PSLVERR.
+The system reports PRDATA as a 32-bit unsigned number.
+PREADY exactly when PSEL and PENABLE and the peripheral is ready.
+PSLVERR exactly when PREADY and (PWRITE or PADDR is not zero).
+Require PREADY is (PSEL and PENABLE and the peripheral is ready).
+Require PSLVERR is (PREADY and not (not (PWRITE) and PADDR is zero)).
+The system observes the status word as a 32-bit unsigned number.
+Report PRDATA as follows.
+When PREADY and not (PSLVERR), report the status word.
+Otherwise, report zero.
+Whenever PREADY and not (PSLVERR), PRDATA must equal the status word.
+Whenever not (PREADY) or PSLVERR, PRDATA must equal zero.
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+End of definition.
+
+The definition of mixed apb system decoder follows.
+This specification describes the mixed apb system decoder.
+Its purpose is to select a peripheral and return only its response.
+The system observes whether PSEL.
+The system observes whether PENABLE.
+The system observes whether PWRITE.
+The system observes PADDR as a 32-bit unsigned number.
+The system observes PWDATA as a 32-bit unsigned number.
+The system reports whether PREADY.
+The system reports whether PSLVERR.
+The system reports PRDATA as a 32-bit unsigned number.
+The system reports whether shared PENABLE.
+The system reports whether shared PWRITE.
+The system reports shared PWDATA as a 32-bit unsigned number.
+Shared PENABLE exactly when PENABLE.
+Shared PWRITE exactly when PWRITE.
+Shared PWDATA equals PWDATA.
+The system reports whether north is selected.
+The system reports north address as a 32-bit unsigned number.
+The system observes whether north PREADY.
+The system observes whether north PSLVERR.
+The system observes north PRDATA as a 32-bit unsigned number.
+North is selected exactly when PSEL and PADDR is at least 0 and PADDR is at most 4095.
+North address equals PADDR minus 0.
+The system reports whether east is selected.
+The system reports east address as a 32-bit unsigned number.
+The system observes whether east PREADY.
+The system observes whether east PSLVERR.
+The system observes east PRDATA as a 32-bit unsigned number.
+East is selected exactly when PSEL and PADDR is at least 4096 and PADDR is at most 8191.
+East address equals PADDR minus 4096.
+The system reports whether south is selected.
+The system reports south address as a 32-bit unsigned number.
+The system observes whether south PREADY.
+The system observes whether south PSLVERR.
+The system observes south PRDATA as a 32-bit unsigned number.
+South is selected exactly when PSEL and PADDR is at least 8192 and PADDR is at most 12287.
+South address equals PADDR minus 8192.
+The system reports whether west is selected.
+The system reports west address as a 32-bit unsigned number.
+The system observes whether west PREADY.
+The system observes whether west PSLVERR.
+The system observes west PRDATA as a 32-bit unsigned number.
+West is selected exactly when PSEL and PADDR is at least 12288 and PADDR is at most 16383.
+West address equals PADDR minus 12288.
+An access is active exactly when PSEL and PENABLE.
+A window matches exactly when north is selected or east is selected or south is selected or west is selected.
+PREADY exactly when an access is active and (not (a window matches) or (north is selected and north pready) or (east is selected and east pready) or (south is selected and south pready) or (west is selected and west pready)).
+PSLVERR exactly when PREADY and (not (a window matches) or (north is selected and north pslverr) or (east is selected and east pslverr) or (south is selected and south pslverr) or (west is selected and west pslverr)).
+A read succeeds exactly when PREADY and not (PSLVERR) and not (PWRITE).
+Report PRDATA as follows.
+When a read succeeds and north is selected, report north PRDATA.
+Otherwise, when a read succeeds and east is selected, report east PRDATA.
+Otherwise, when a read succeeds and south is selected, report south PRDATA.
+Otherwise, when a read succeeds and west is selected, report west PRDATA.
+Otherwise, report zero.
+Show an example where north is selected and PENABLE.
+Show an example where east is selected and PENABLE.
+Show an example where south is selected and PENABLE.
+Show an example where west is selected and PENABLE.
+Show an example where an access is active and not (a window matches).
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+End of definition.

@@ -110,6 +110,14 @@ class Instance:
 
 
 @dataclass(frozen=True)
+class ConnectionCheck:
+    """Check the indexed requirements again with these instances' outputs unconstrained."""
+
+    instances: tuple[str, ...]
+    claims: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class Model:
     name: str
     intent: str
@@ -125,6 +133,7 @@ class Model:
     interfaces: dict[str, tuple[str, ...]] = field(default_factory=dict)
     instances: tuple[Instance, ...] = ()
     opposites: dict[str, str] = field(default_factory=dict)
+    connection_checks: tuple[ConnectionCheck, ...] = ()
 
     def initial(self):
         return {s.name: s.initial for s in self.states}
@@ -134,6 +143,8 @@ class Model:
         # port map alongside them without serializing every child tree twice.
         result = {"format": "plainstep/1", **asdict(replace(self, instances=()))}
         del result["instances"]
+        if not self.connection_checks:
+            del result["connection_checks"]
         if not self.interfaces:
             del result["interfaces"]
         if not self.opposites:
@@ -147,8 +158,11 @@ class Model:
                 ]
 
             result["instances"] = bindings(self)
-            result["components"] = [
-                dict(
+            result["components"] = []
+            for m in self.modules():
+                if m is self:
+                    continue
+                component = dict(
                     name=m.name,
                     inputs=[s.name for s in m.inputs],
                     outputs=[s.name for s in m.outputs],
@@ -156,9 +170,15 @@ class Model:
                     interfaces=m.interfaces,
                     instances=bindings(m),
                 )
-                for m in self.modules()
-                if m is not self
-            ]
+                if m.connection_checks:
+                    component["connection_checks"] = [
+                        dict(
+                            instances=block.instances,
+                            claims=[m.claims[i].label for i in block.claims],
+                        )
+                        for block in m.connection_checks
+                    ]
+                result["components"].append(component)
         return result
 
     def modules(self):

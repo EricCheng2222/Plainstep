@@ -10,8 +10,9 @@
    Matching is case insensitive. Blank lines do not delimit blocks.
    A # comment runs to the end of its line. *)
 
-document = title, [ purpose ], ( composition | block, { interface } ) ;
-block = stream | pipeline | sentence, { sentence } ;
+document = title, [ purpose ], ( composition | use_behavior | block, { interface } )
+         | ? a composition beginning with "The system contains" without a title ? ;
+block = sentence, { sentence } ;
 title = "This specification describes", phrase, "." ;
 purpose = "Its purpose is", prose, "." ;
 sentence = declaration | definition | transition | claim | preference
@@ -20,9 +21,10 @@ sentence = declaration | definition | transition | claim | preference
 (* A file declares one component. Names introduced by Include are local.
    With no includes or inline definitions, a unique sibling file can supply
    each name. A period inside a quoted file path belongs to the filename. *)
-composition = { connection_rule }, instance, { connection_rule | instance },
-              { inline_definition } ;
-connection_rule = include | clock | connect | expose | interface | claim ;
+composition = { connection_rule }, ( instance | instances ),
+              { connection_rule | instance | instances }, { inline_definition } ;
+connection_rule = include | use_connection | clock | connect | expose | interface | claim
+                | instance_group | repeat | route | assignment | boundary | default ;
 include = "Include", '"', relative_path, '"', [ "as", phrase ], "." ;
 relative_path = ? project-local path ending in .english relative to this file ? ;
 instance = "The system contains", phrase, "called", item_name, "." ;
@@ -36,36 +38,63 @@ interface = "The", phrase, "interface carries", pin, { ",", pin },
             [ [ "," ], "and", pin ], "." ;
 inline_definition = "The definition of", phrase, "follows.", document, "End of definition." ;
 
-(* A stream or pipeline introduces its own vocabulary. Each expands into
-   ordinary declarations, definitions, transitions, checks and covers. *)
-addresses = "Use", width, "-bit word addresses starting at", number, "." ;
+(* Pattern files belong to the caller's project. See patterns.md for
+   field types, resource limits and the finite expression language. *)
 item_name = ? single word or hyphenated name ? ;
-plural = ? the item name followed by s ? ;
-counted_item = ? item name for one, plural for two or more ? ;
-consumer = ? single word or hyphenated name repeated in both sentences ? ;
-stream = "Fetch as many consecutive", plural, "as fit, up to", number, "per cycle.",
-         "Stop at the first unavailable", item_name, ".",
-         "Each", item_name, "is", width, ( "bit" | "bits" ), "wide.",
-         addresses,
-         "Buffer up to", number, counted_item, "for", consumer, ".",
-         consumer, "takes the oldest", plural, "first, up to", number, "per cycle.",
-         "On a redirect, discard pending", plural,
-         "and resume at the target address next cycle.", { claim } ;
-stage = ? distinct single word or hyphenated stage name ? ;
-pipeline = "Process each", width, "-bit", item_name, "through",
-           stage, { ",", stage }, [ "," ], "and", stage, ".",
-           addresses, "A stall pauses the whole pipeline.",
-           pipeline_rule, { pipeline_rule } ;
-pipeline_rule = "A taken jump discards all younger instructions."
-              | quantity_name, "starts at", number, "and holds", width, ( "bit." | "bits." )
-              | "Report", quantity_name, "as", quantity_name, "."
-              | "If", condition, ",", effect, "."
-              | claim ;
-quantity_name = "the", phrase ;
-effect = "add", expression, "to", quantity_name
-       | "subtract", expression, "from", quantity_name
-       | "set", quantity_name, "to", expression
-       | "jump to address", number ;
+item_list = item_name, { ",", item_name }, [ "," ], "and", item_name ;
+instances = "The system contains", number, roles, "called", item_list, "." ;
+instance_group = "Treat", item_list, "as", roles, "." ;
+repeat = "For each", ( role | role, "and", role, [ "in order" ]
+                       | [ "ordered" | "adjacent" ], "pair of", roles ),
+         ",", repeated_sentence ;
+repeated_sentence = ? connection, exposure, requirement or example with the
+  references that bind each repeated role, including its terminating period ? ;
+use_connection = "Use", '"', relative_path, '"', "as", phrase, "pattern." ;
+route = "Connect", side, "to", side,
+        "through", phrase, [ "called", item_name ], "." ;
+side = "all", number, roles | [ "the" ], item_name ;
+assignment = "Assign", [ "the" ], item_name, phrase, endpoint_number,
+             "through", endpoint_number, "." ;
+endpoint_number = number | ? 0x followed by one to 64 hex digits ? ;
+pin_term = "[", ( pin | '"', pin, '"' ), "of", [ "the" ], item_name, "]" ;
+boundary = "Check the connections with arbitrary outputs from",
+           ( item_name | item_list ), ".",
+           direct_check, { direct_check }, "End of connection checks." ;
+direct_check = "Require", condition, "." ;
+default = "By default,",
+          ( expose | "all components share the same clock and reset." ) ;
+use_behavior = "Use", '"', relative_path, '"', "for this behavior.",
+               { user_sentence | claim | interface } ;
+user_sentence = ? a sentence recognized by the selected behavior pattern ? ;
+
+pattern = ( "This pattern defines behavior.", { behavior_rule }
+          | "This pattern connects", participant, "to", participant, ".",
+            { connection_parameter } ),
+          "The expansion follows.", template_body ;
+participant = "one", item_name | "many", roles ;
+behavior_rule = "Read", form, "."
+              | "Accept", form, "as", variable, "."
+              | "Collect", variable, "from", form, [ "as", variable ], "." ;
+form = ? double-quoted text without a final period. Read and Collect forms
+         can contain {name:type} captures, {name} references and optional [s] ? ;
+connection_parameter =
+    "By default, each", role, "is", phrase, "."
+  | "Call the connection", item_name, "by default."
+  | "The caller must state", form, "."
+  | "Let", variable, "be the", ( "width" | "choices" ), "of", '"', pin, '"',
+    "of", ( "the" | "each" ), role, "."
+  | "Each", role, "needs a disjoint range of", phrase, "within", '"', pin, '"',
+    "of", ( "the" | "each" ), role, "."
+  | ( "The" | "Each" ), role, "needs the", phrase, "interface carrying",
+    pin, { ",", pin }, [ [ "," ], "and", pin ], "." ;
+variable = ? a letter followed by letters or underscores ? ;
+slot = ? a finite compile-time expression enclosed in braces ? ;
+template_body = template_item, { template_item } ;
+template_item = "Let", variable, "be", slot, "."
+              | "Check", slot, "or report", form, "."
+              | "For each", variable, "in", slot, ".", template_body, "End for."
+              | "If", slot, ".", template_body, [ "Otherwise.", template_body ], "End if."
+              | ? a Plainstep sentence with optional slots, including its period ? ;
 
 (* Introduce inputs, registered state and observable results. *)
 declaration = "The system observes", item, "."
@@ -180,7 +209,7 @@ comparison = sum, [ relation, sum ] ;
 relation = "is" | "is not" | "is", qualifier | "equals" | "differs from" ;
 sum = product, { ( "plus" | "minus" ), product } ;
 product = atom, { "times", atom } ;
-atom = bound_phrase | number | "(", expression, ")" | "not (", condition, ")" ;
+atom = bound_phrase | pin_term | number | "(", expression, ")" | "not (", condition, ")" ;
 
 (* Resolve a complete bound phrase before splitting it into operators.
    "the lamp is on" is one Boolean if declared as a fact. A fact of

@@ -1,0 +1,8 @@
+{"inputs": {"action": "book", "guest_number": 17}, "outputs": {"room_is_free": true, "request_succeeds": true}, "next": {"owner": 17}}
+{"inputs": {"action": "book", "guest_number": 17}, "outputs": {"room_is_free": false, "request_succeeds": true}, "next": {"owner": 17}}
+{"inputs": {"action": "book", "guest_number": 42}, "outputs": {"room_is_free": false, "request_succeeds": false}, "next": {"owner": 17}}
+{"inputs": {"action": "cancel", "guest_number": 42}, "outputs": {"room_is_free": false, "request_succeeds": false}, "next": {"owner": 17}}
+{"inputs": {"action": "cancel", "guest_number": 17}, "outputs": {"room_is_free": false, "request_succeeds": true}, "next": {"owner": 0}}
+{"inputs": {"action": "cancel", "guest_number": 17}, "outputs": {"room_is_free": true, "request_succeeds": false}, "next": {"owner": 0}}
+{"inputs": {"action": "book", "guest_number": 42}, "outputs": {"room_is_free": true, "request_succeeds": true}, "next": {"owner": 42}}
+{"inputs": {"action": "cancel", "guest_number": 42}, "outputs": {"room_is_free": false, "request_succeeds": true}, "next": {"owner": 0}}

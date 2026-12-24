@@ -1,5 +1,7 @@
 # APB master and slave
 
+To connect one master to several devices, see [one-to-four routing and broadcast](../one_to_four/README.md). The [minimal source](../APB_minimal.english) uses a project-defined English connection pattern.
+
 Read [APB_master.english](../APB_master.english) and [APB_slave.english](../APB_slave.english) side by side. They use the ordinary Plainstep grammar. The master manages one outstanding request. The slave implements a pair of 32-bit registers and can insert wait cycles. [Inspect the first write and read in the timing chart](https://ericcheng2222.github.io/Plainstep/slides/apb-review.html#timing).
 
 ```text

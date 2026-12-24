@@ -1,12 +1,6 @@
-"""Lower sentence-level behavior into the existing synchronous English language.
-
-Every generated sentence keeps the location of the rule that caused it. No
-backend knows about stages, streams, or the names of the example programs.
-"""
+"""Lower repeated controlled-English statements to the ordinary core language."""
 
 from __future__ import annotations
-
-import re
 
 from .english import _number, _sentences
 from .ir import Location, SpecError
@@ -30,16 +24,6 @@ class Rules:
         self.lines: list[Sentence] = []
         self.at = sentences[0][0]
 
-    def take(self, pattern, expected):
-        row = next(self.source, None)
-        if row is None:
-            raise SpecError(f"missing sentence, expected {expected}", self.at)
-        self.at, sentence = row
-        match = re.fullmatch(pattern, sentence.lower())
-        if not match:
-            raise SpecError(f"expected {expected}", self.at)
-        return match.groups()
-
     def add(self, at, *lines):
         self.lines.extend((at, line[0].upper() + line[1:]) for line in lines)
 
@@ -48,14 +32,6 @@ class Rules:
         self.add(at, f"The system {role} {noun} as {article} {width}-bit unsigned number")
         if initial is not None:
             self.add(at, f"Initially, {noun} is {initial}")
-
-    def addresses(self):
-        width, start = self.take(
-            r"use ([\w-]+)-bit word addresses starting at ([\w-]+)",
-            "'Use N-bit word addresses starting at A.'",
-        )
-        bits = number(width, self.at)
-        return self.at, bits, number(start, self.at, 0, (1 << bits) - 1)
 
     def update(self, at, subject, cases, default="stays the same"):
         for index, (guard, action) in enumerate(cases):
@@ -74,20 +50,11 @@ def lower_sentences(rows: list[Sentence]) -> list[Sentence]:
         start += 1
     if start >= len(rows):
         return rows
-    first = rows[start][1].lower()
-    if first.startswith("fetch as many "):
-        from .streams import lower_stream as lower
-    elif first.startswith("process each "):
-        from .pipeline import lower_pipeline as lower
-    else:
-        if any(s.lower().startswith(("treat ", "for each ")) for _, s in rows[start:]):
-            from .groups import expand_groups
+    if any(s.lower().startswith(("treat ", "for each ")) for _, s in rows[start:]):
+        from .groups import expand_groups
 
-            return rows[:start] + expand_groups(rows[start:])
-        return rows
-    rules = Rules(rows[start:])
-    lower(rules)
-    return rows[:start] + rules.lines
+        return rows[:start] + expand_groups(rows[start:])
+    return rows
 
 
 def expand(source: str, *, base_dir=None) -> str:

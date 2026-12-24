@@ -1,6 +1,6 @@
 # Reviewing a CPU design in Plainstep
 
-An architect reviewing a fetch unit needs to decide what happens when memory offers two instructions and decode can accept only one. That decision belongs in the specification. The compiler can work out which registers hold the instructions.
+An architect reviewing a fetch unit needs to decide what happens when memory offers two instructions and decode can accept only one. That decision belongs in the specification. The project's [ordered stream](../examples/patterns/ordered_stream.english) and [staged execution](../examples/patterns/staged_execution.english) patterns define how to realize these decisions using ordinary English rules. They use the same [pattern language](patterns.md) as other designs.
 
 | Design | Architecture | Detailed design | Generated hardware |
 | --- | --- | --- | --- |
@@ -60,6 +60,7 @@ The entire [short specification](../examples/accumulator.english) fits on one sc
 
 ```text
 This specification describes an accumulator CPU.
+Use "patterns/staged_execution.english" for this behavior.
 
 Process each eight-bit instruction through fetch, decode, and execute.
 Use eight-bit word addresses starting at zero.
@@ -78,7 +79,7 @@ Whenever the accumulator is zero, the branch must not be taken.
 
 In the [original trace](../examples/pipeline.jsonl), the CPU fetches 3, 5 and 255. On cycle 3 it executes the addition of 3, decodes 5 and fetches 255 concurrently. Cycle 4 stalls. The second addition completes on cycle 5, producing 8. On cycle 6 the jump discards 9 and 11 before either can change the result.
 
-The original design stores an addend and a pending-jump flag. The new compiler keeps an instruction and a flag indicating whether its stage is occupied. The [state-relation proof](../tests/test_pipeline.py) connects those representations. From reset, any stream of instruction bytes and stall signals produces the same fetch address, result and branch decision each cycle.
+The original design stores an addend and a pending-jump flag. The staged execution pattern keeps an instruction and a flag indicating whether its stage is occupied. The [state-relation proof](../tests/test_pipeline.py) connects those representations. From reset, any stream of instruction bytes and stall signals produces the same fetch address, result and branch decision each cycle.
 
 ### A review question only a person can settle
 

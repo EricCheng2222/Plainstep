@@ -1,0 +1,8 @@
+{"inputs": {"outage_is_reported": false, "customer_needs_account_help": false, "question_concerns_an_invoice": false}, "outputs": {"queue": "general_support"}}
+{"inputs": {"outage_is_reported": false, "customer_needs_account_help": false, "question_concerns_an_invoice": true}, "outputs": {"queue": "billing"}}
+{"inputs": {"outage_is_reported": false, "customer_needs_account_help": true, "question_concerns_an_invoice": false}, "outputs": {"queue": "account_support"}}
+{"inputs": {"outage_is_reported": false, "customer_needs_account_help": true, "question_concerns_an_invoice": true}, "outputs": {"queue": "account_support"}}
+{"inputs": {"outage_is_reported": true, "customer_needs_account_help": false, "question_concerns_an_invoice": false}, "outputs": {"queue": "incident_response"}}
+{"inputs": {"outage_is_reported": true, "customer_needs_account_help": false, "question_concerns_an_invoice": true}, "outputs": {"queue": "incident_response"}}
+{"inputs": {"outage_is_reported": true, "customer_needs_account_help": true, "question_concerns_an_invoice": false}, "outputs": {"queue": "incident_response"}}
+{"inputs": {"outage_is_reported": true, "customer_needs_account_help": true, "question_concerns_an_invoice": true}, "outputs": {"queue": "incident_response"}}

@@ -1,0 +1,14 @@
+The system contains an APB master called controller.
+The system contains four peripherals called
+north, east, south, and west.
+
+Connect the controller to all four peripherals
+through an APB interconnect.
+
+Assign north addresses 0 through 4095.
+Assign east addresses 4096 through 8191.
+Assign south addresses 8192 through 12287.
+Assign west addresses 12288 through 16383.
+
+Unmapped accesses must return an error.
+At most one peripheral may be selected.

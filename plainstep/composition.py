@@ -11,11 +11,13 @@ from pathlib import Path
 from .behavior import is_claim
 from .compiler import Checker, Compilation, compile_document
 from .english import English, _stem, checked_phrase
-from .ir import BOOL, Claim, Equation, Expr, Instance, Signal, SpecError
+from .ir import BOOL, Claim, ConnectionCheck, Equation, Expr, Instance, Signal, SpecError
 
 _INCLUDE = re.compile(r'include "([^"]+)"(?: as (.+))?', re.I)
 _BEGIN = re.compile(r"the definition of (.+) follows", re.I)
 _END = "end of definition"
+_CHECK = "check the connections with arbitrary outputs from "
+_END_CHECK = "end of connection checks"
 _CONTAINS = re.compile(r"the system contains (.+) called ([a-z]+(?:-[a-z]+)*)", re.I)
 _INTERFACE = re.compile(r"the (.+) interface carries (.+)", re.I)
 _CLOCK = {
@@ -106,6 +108,7 @@ class Resolver:
         self.root = base.resolve() if base is not None else None
         self.certificate = certificate
         self.cache = {}
+        self.sources = {}
 
     def resolve(self, base, filename, at):
         if base is None:
@@ -127,19 +130,25 @@ class Resolver:
             raise SpecError(f"missing component file {filename!r} relative to {base.name}/", at)
         return path
 
-    def read(self, path, stack, at):
-        if path in stack:
-            chain = " -> ".join(p.name for p in (*stack, path))
-            raise SpecError(f"recursive component definitions: {chain}", at)
-        if path not in self.cache:
+    def source(self, path, at):
+        if path not in self.sources:
             try:
                 data = path.read_bytes()
                 source = data.decode("utf-8")
             except (OSError, UnicodeError) as exc:
                 raise SpecError(f"cannot read {path.name}: {exc}", at) from None
+            self.sources[path] = source, sha256(data).hexdigest()
+        return self.sources[path]
+
+    def read(self, path, stack, at):
+        if path in stack:
+            chain = " -> ".join(p.name for p in (*stack, path))
+            raise SpecError(f"recursive component definitions: {chain}", at)
+        if path not in self.cache:
+            source, digest = self.source(path, at)
             label = path.relative_to(self.root).as_posix()
             doc = self.compile(source, label, at, path.parent, (*stack, path))
-            self.cache[path] = (doc, sha256(data).hexdigest())
+            self.cache[path] = (doc, digest)
         return self.cache[path]
 
     def compile(self, source, label, at, base, stack):
@@ -181,6 +190,15 @@ class Library:
         path = self.resolver.resolve(self.base, filename, at)
         self.includes[key] = (path, at)
 
+    def siblings(self, key):
+        if self.base is None:
+            return []
+        return sorted(
+            p
+            for p in self.base.iterdir()
+            if p.suffix == ".english" and re.sub(r"[ -]", "_", p.stem.lower()) == key
+        )
+
     def load(self, key, at):
         if key in self.documents:
             return self.documents[key]
@@ -194,11 +212,7 @@ class Library:
             else:
                 if self.base is None:
                     raise SpecError(f"provide base_dir or an inline definition for {key!r}", at)
-                paths = sorted(
-                    p
-                    for p in self.base.iterdir()
-                    if p.suffix == ".english" and re.sub(r"[ -]", "_", p.stem.lower()) == key
-                )
+                paths = self.siblings(key)
                 if not paths:
                     raise SpecError(
                         f"missing component {key!r}. Expected sibling {key}.english", at
@@ -413,6 +427,24 @@ def _connected_assumptions(model, connected):
     return {c.label: sorted(paths) for c in model.assumptions if (paths := origins(c.test))}
 
 
+def _pin_terms(language, sentence, wiring, mappings):
+    """Bind a bracketed endpoint to the actual net without exposing a new port."""
+    if "@" in sentence:
+        raise SpecError("unexpected @ in a requirement", language.at)
+
+    def term(match):
+        wiring.at = language.at
+        group, pins = wiring.endpoint(match[1])
+        if group or pins[0].role == "state":
+            raise SpecError("name a single input or output pin in brackets", language.at)
+        pin = pins[0]
+        token = f"@{pin.path}"
+        language.symbols[token] = mappings[pin.instance][pin.name], True
+        return token
+
+    return re.sub(r"\[([^\[\]]+)\]", term, sentence)
+
+
 def _lower(header, wiring, claims):
     language = English(header)
     parsed = language.parse()
@@ -441,9 +473,15 @@ def _lower(header, wiring, claims):
             language.bind(phrase, role)
         parsed.declarations.append((role, Signal(key, pin.signal.type, at)))
 
-    # A private choice has already been resolved to typed literals inside
-    # the child. Only public choices enter the enclosing English vocabulary.
-    for pin, (_, _, at) in wiring.exposed.items():
+    # Choices stay local until the caller exposes or explicitly names a pin.
+    visible = {pin: at for pin, (_, _, at) in wiring.exposed.items()}
+    for at, sentence in claims:
+        wiring.at = at
+        for endpoint in re.findall(r"\[([^\[\]]+)\]", sentence.lower()):
+            group, pins = wiring.endpoint(endpoint)
+            if not group:
+                visible[pins[0]] = at
+    for pin, at in visible.items():
         typ = pin.signal.type
         if not typ.members:
             continue
@@ -527,10 +565,36 @@ def _lower(header, wiring, claims):
         parsed.equations.append(("emit", Equation(key, ref, at)))
         test = Expr("eq", at, (Expr("ref", at, value=key), ref))
         parsed.claims.append(Claim("require", f"Report {phrase} from {pin.path}.", test, at))
+    checks = []
+    boundary = None
     for at, sentence in claims:
         language.at = at
-        language.claim(sentence.lower(), sentence)
+        text = sentence.lower()
+        if text.startswith(_CHECK):
+            if boundary:
+                raise SpecError("finish the previous connection checks first", at)
+            names = re.split(r", (?:and )?| and ", text.removeprefix(_CHECK))
+            boundary = tuple(_known(_name(k, at), wiring.models, "instance", at) for k in names)
+            if len(set(boundary)) != len(boundary):
+                raise SpecError("duplicate instance in connection checks", at)
+            if any(not wiring.models[k].outputs for k in boundary):
+                raise SpecError("each arbitrary component needs an output", at)
+            start = len(parsed.claims)
+            continue
+        if text == _END_CHECK:
+            if not boundary or len(parsed.claims) == start:
+                raise SpecError("expected one or more connection requirements", at)
+            checks.append(ConnectionCheck(boundary, tuple(range(start, len(parsed.claims)))))
+            boundary = None
+            continue
+        if boundary and not text.startswith("require "):
+            raise SpecError("use unconditional 'Require' sentences in connection checks", at)
+        if text.startswith("assume that ") and "[" in text:
+            raise SpecError("a system assumption may mention only public inputs", at)
+        language.claim(_pin_terms(language, text, wiring, mappings), sentence)
         claim = parsed.claims[-1]
+        if boundary and (claim.trigger or claim.within or claim.kind != "require"):
+            raise SpecError("use unconditional connection requirements", at)
         if claim.kind == "assume" and any(
             key in wiring.names and wiring.names[key].role != "input" for key in _refs(claim.test)
         ):
@@ -542,6 +606,8 @@ def _lower(header, wiring, claims):
             # the observation port is implemented in an alternative design.
             names = {name: taps.get(name, name) for name in _refs(claim.test)}
             parsed.claims[-1] = replace(claim, test=_rewrite(claim.test, names, at))
+    if boundary:
+        raise SpecError("expected 'End of connection checks.'", language.at)
     # Hidden outputs may be words or choices, unlike ordinary English fact aliases.
     parsed.phrases = {}
     checker = Checker(parsed)
@@ -551,12 +617,20 @@ def _lower(header, wiring, claims):
                 raise SpecError(f"ambiguous choice {member!r} across components", header[0][0])
     flat = checker.build()
     types = tuple(dict.fromkeys(t for m in wiring.models.values() for t in m.enums))
-    model = replace(flat, instances=tuple(instances), phrases=phrases, enums=types)
+    model = replace(
+        flat,
+        instances=tuple(instances),
+        phrases=phrases,
+        enums=types,
+        connection_checks=tuple(checks),
+    )
     model.modules()  # Ensure that every module name denotes just one implementation.
     return model
 
 
 def compose(rows, base_dir, stack, certificate, resolver):
+    from .patterns import expand_connections
+
     rows, bodies = _definitions(rows)
     start = 2 if len(rows) > 1 and rows[1][1].lower().startswith("its purpose is ") else 1
     header = rows[:start]
@@ -565,10 +639,11 @@ def compose(rows, base_dir, stack, certificate, resolver):
     for at, sentence in rows[start:]:
         if sentence.lower().startswith("include "):
             library.include(sentence, at)
-    declarations, actions, claims, interfaces = [], [], [], []
+    body, assignments = expand_connections(rows[start:], header[0][1], library)
+    declarations, actions, claims, interfaces, defaults = [], [], [], [], []
     instances, locations, documents = {}, {}, {}
     clock = None
-    for at, sentence in rows[start:]:
+    for at, sentence in body:
         text = sentence.lower()
         if text.startswith("include "):
             continue
@@ -583,6 +658,11 @@ def compose(rows, base_dir, stack, certificate, resolver):
             instances[alias] = documents[alias].model
             locations[alias] = at
             declarations.append((at, sentence))
+        elif text.startswith("by default, expose "):
+            defaults.append((at, text.removeprefix("by default, expose ")))
+        elif text == "by default, all components share the same clock and reset":
+            if not clock:
+                clock = at, "All components share the same clock and reset"
         elif text in _CLOCK:
             if clock:
                 raise SpecError("duplicate clock and reset declaration", at)
@@ -599,7 +679,7 @@ def compose(rows, base_dir, stack, certificate, resolver):
             actions.append((at, text))
         elif _INTERFACE.fullmatch(sentence):
             interfaces.append((at, sentence))
-        elif is_claim(sentence):
+        elif text.startswith(_CHECK) or text == _END_CHECK or is_claim(sentence):
             claims.append((at, sentence))
         else:
             raise SpecError(f"unrecognized composition sentence {sentence!r}", at)
@@ -621,6 +701,11 @@ def compose(rows, base_dir, stack, certificate, resolver):
             wiring.connect(text[8:])
         else:
             wiring.expose(text[7:])
+    for at, text in defaults:
+        wiring.at = at
+        _, pins = wiring.endpoint(text.partition(" as ")[0])
+        if all(pin not in wiring.exposed and pin not in wiring.drivers for pin in pins):
+            wiring.expose(text)
     wiring.validate()
     model = _lower(header, wiring, claims)
     interfaces = wiring.interfaces + interfaces
@@ -631,6 +716,9 @@ def compose(rows, base_dir, stack, certificate, resolver):
         expanded += f"\nThe definition of {name.replace('_', ' ')} follows.\n"
         expanded += doc.expanded + "End of definition.\n"
     policies = {name: doc for name, doc in library.documents.items() if doc.synthesis}
+    ranges = {k: v for doc in library.documents.values() for k, v in doc.ranges.items()}
+    if assignments:
+        ranges[model.name] = assignments
     result = Compilation(
         model,
         expanded,
@@ -647,6 +735,7 @@ def compose(rows, base_dir, stack, certificate, resolver):
         ),
         ties=sum(d.ties for d in library.documents.values()),
         dependencies=library.dependencies,
+        ranges=ranges,
     )
     if interfaces:
         result = replace(declare_interfaces(result, interfaces), expanded=expanded)

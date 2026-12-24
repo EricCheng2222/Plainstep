@@ -17,10 +17,18 @@ def test_complete_specifications_in_documentation(file):
     examples = re.findall(r"\x60{3}text\n(.*?)\x60{3}", Path(file).read_text(), re.S)
     assert examples
     for source in examples:
-        model = compile_text(source)
+        model = compile_text(source, base_dir="examples")
         evidence = prove(model, depth=12)
         assert evidence.status == "proved"
         assert not evidence.missing(model)
+
+
+def test_admission_pattern_in_guide_is_executable(tmp_path):
+    blocks = re.findall(r"\x60{3}english\n(.*?)\x60{3}", Path("docs/patterns.md").read_text(), re.S)
+    (tmp_path / "rules.english").write_text(blocks[1])
+    source = tmp_path / "visits.english"
+    source.write_text(blocks[0])
+    assert main(["check", str(source), "--strict"]) == 0
 
 
 def test_report_records_mismatch_even_when_spec_proved(tmp_path, capsys):

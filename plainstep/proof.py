@@ -4,12 +4,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import z3
 
 from .ir import Model, SpecError
 from .runtime import Frame, Machine
 from .symbolic import all_of, any_of, read, unroll
+
+if TYPE_CHECKING:
+    from .compare import Comparison
 
 
 @dataclass
@@ -20,11 +24,14 @@ class Result:
     counterexample: list[Frame] = field(default_factory=list)
     witnesses: dict[str, list[Frame]] = field(default_factory=dict)
     reason: str = ""
+    connections: Comparison | None = None
 
     def missing(self, model):
         return [c.label for c in model.goals if c.label not in self.witnesses]
 
     def summary(self, model):
+        if self.connections and self.connections.status != "proved":
+            return f"Connections {self.connections.status.upper()} — {self.connections.detail}"
         if self.status == "proved":
             count = len(model.checks)
             method = "induction" if self.induction == 1 else f"{self.induction}-induction"
@@ -59,7 +66,9 @@ def _query(solver, predicate, capture=False):
     return status, solution, reason, script
 
 
-def prove(model: Model, depth=12, timeout_ms=5000, smt2: Path | None = None) -> Result:
+def prove(
+    model: Model, depth=12, timeout_ms=5000, smt2: Path | None = None, *, connection_smt2=None
+) -> Result:
     """Prove conjunction of checks, searching from reset for genuine failures.
 
     A k-step base checks frames 0..k-1. The induction step starts arbitrarily,
@@ -83,6 +92,17 @@ def prove(model: Model, depth=12, timeout_ms=5000, smt2: Path | None = None) -> 
     def finish():
         if export:
             Path(smt2).write_text("\n(reset)\n".join(scripts.values()), encoding="utf-8")
+        if result.status == "proved" and any(m.connection_checks for m in model.modules()):
+            from .prove_connections import prove_connections
+
+            path = connection_smt2 or (Path(smt2) if export else None)
+            result.connections = prove_connections(
+                model, timeout_ms, path, append=connection_smt2 is None
+            )
+            if result.connections.status != "proved":
+                # A boundary counterexample need not be reachable from system reset.
+                result.status = result.connections.status
+                result.reason = result.connections.detail
         return result
 
     first = unroll(model, 0, reset=True)

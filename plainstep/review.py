@@ -59,13 +59,31 @@ def _claim_source(source, at):
     raise AssertionError("missing claim terminator")
 
 
-def _hierarchy(model, expanded, digest):
+def _ranges(addresses):
+    windows = "".join(
+        f"<tr><td>{escape(name)}</td><td>{first}</td><td>{last}</td>"
+        f"<td>0 through {last - first}</td></tr>"
+        for name, (first, last) in addresses.items()
+    )
+    return (
+        "<h3>Assigned ranges</h3>"
+        "<p>Ranges include both endpoints.</p>"
+        '<div class="scroll" tabindex="0"><table><thead><tr>'
+        "<th>Instance</th><th>First</th><th>Last</th><th>Offset</th>"
+        f"</tr></thead><tbody>{windows}</tbody></table></div>"
+    )
+
+
+def _hierarchy(document, digest):
+    model = document.model
     sections = ["<section><h2>How are the components connected?</h2>"]
     for module in reversed(model.modules()):
         if not module.instances:
             continue
         units = ", ".join(f"{i.name} ({i.model.name})" for i in module.instances)
         sections.append(f"<h3>{escape(module.name)}</h3><p>{escape(units)}</p>")
+        if addresses := document.ranges.get(module.name):
+            sections.append(_ranges(addresses))
         rows = "".join(
             f"<tr><td>{escape(src)}</td><td>{escape(dst)}</td><td>{escape(str(typ))}</td></tr>"
             for src, dst, typ in module.connections()
@@ -78,7 +96,7 @@ def _hierarchy(model, expanded, digest):
             )
     sections.append(
         "<details><summary>Read every connection and included definition</summary>"
-        f"<pre>{escape(expanded)}</pre><small>Expansion SHA-256 · {digest}</small>"
+        f"<pre>{escape(document.expanded)}</pre><small>Expansion SHA-256 · {digest}</small>"
         "</details></section>"
     )
     return "".join(sections)
@@ -173,7 +191,7 @@ def write_review(path, document, source, result, comparisons=(), probe=None, *, 
     expansion_digest = ""
     if model.instances:
         expansion_digest = sha256(document.expanded.encode()).hexdigest()
-        policy = _hierarchy(model, document.expanded, expansion_digest)
+        policy = _hierarchy(document, expansion_digest)
     if document.synthesis:
         expansion_digest = sha256(document.expanded.encode()).hexdigest()
         summary = (

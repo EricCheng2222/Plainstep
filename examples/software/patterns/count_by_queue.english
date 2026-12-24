@@ -1,0 +1,28 @@
+This pattern connects one classifier to many counters.
+Let queues be the choices of "the queue" of the classifier.
+Call the connection dispatcher by default.
+The expansion follows.
+
+Check {len(counters) == len(queues)} or report "each possible queue needs exactly one counter".
+By default, all components share the same clock and reset.
+The system contains a {system} {link} called {link}.
+Connect the queue of the {classifier} to the queue of the {link}.
+For each counter in {counters}.
+    Connect "{counter} receives the ticket" of the {link} to "a ticket arrives" of the {counter}.
+    Expose the total of the {counter} as the count for {counter}.
+End for.
+
+Check the connections with arbitrary outputs from {classifier}.
+For each i in {range(len(counters))}.
+    Require [a ticket arrives of the {counters[i]}] is ([the queue of the {classifier}] is {queues[i]}).
+End for.
+End of connection checks.
+
+The definition of the {system} {link} follows.
+This specification describes the {system} {link}.
+The system observes the queue, which can be {list_of(queues, 'or')}.
+For each i in {range(len(counters))}.
+    The system reports whether {counters[i]} receives the ticket.
+    {counters[i]} receives the ticket exactly when the queue is {queues[i]}.
+End for.
+End of definition.

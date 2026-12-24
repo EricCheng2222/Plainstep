@@ -58,7 +58,9 @@ def test_pipeline_replays_the_original_external_trace():
 
 def test_written_policy_can_be_consistent_but_disagree_with_the_original():
     source = Path("examples/accumulator.english").read_text()
-    mutant = compile_text(source.replace("add the instruction", "add the instruction plus one"))
+    mutant = compile_text(
+        source.replace("add the instruction", "add the instruction plus one"), base_dir="examples"
+    )
     assert prove(mutant).status == "proved"
     wrong, original = Machine(mutant), Machine(load("examples/pipeline.english"))
     inputs = {"pipeline_is_stalled": False, "incoming_instruction": 3}

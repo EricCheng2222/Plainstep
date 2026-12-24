@@ -1,0 +1,25 @@
+This specification describes an APB device identifier.
+Its purpose is to answer a read at local address zero and reject other requests.
+
+The system observes whether PSEL.
+The system observes whether PENABLE.
+The system observes whether PWRITE.
+The system observes PADDR as a 32-bit unsigned number.
+The system observes PWDATA as a 32-bit unsigned number.
+The system observes whether the peripheral is ready.
+The system reports whether PREADY.
+The system reports whether PSLVERR.
+The system reports PRDATA as a 32-bit unsigned number.
+
+PREADY exactly when PSEL and PENABLE and the peripheral is ready.
+PSLVERR exactly when PREADY and (PWRITE or PADDR is not zero).
+Require PREADY is (PSEL and PENABLE and the peripheral is ready).
+Require PSLVERR is (PREADY and not (not (PWRITE) and PADDR is zero)).
+
+Report PRDATA as follows.
+When PREADY and not (PSLVERR), report 305419896.
+Otherwise, report zero.
+Whenever PREADY and not (PSLVERR), PRDATA must equal 305419896.
+Whenever not (PREADY) or PSLVERR, PRDATA must equal zero.
+
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.

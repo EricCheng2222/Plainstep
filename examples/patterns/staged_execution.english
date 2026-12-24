@@ -1,0 +1,135 @@
+This pattern defines behavior.
+Read "Process each {width:1..256}-bit {item:name} through {stages:names}".
+Read "Use {address_bits:1..256}-bit word addresses starting at {start:number}".
+Read "A stall pauses the whole pipeline".
+Accept "A taken jump discards all younger instructions" as flush.
+Collect registers from "The {name:phrase} starts at {initial:number} and holds {width_of:1..256} bit[s]".
+Collect reports from "Report the {name:phrase} as the {label:phrase}".
+Collect effects from "If {guard:expression}, add {value:expression} to the {target:phrase}" as add.
+Collect effects from "If {guard:expression}, subtract {value:expression} from the {target:phrase}" as subtract.
+Collect effects from "If {guard:expression}, set the {target:phrase} to {value:expression}" as set.
+Collect effects from "If {guard:expression}, jump to address {value:number}" as jump.
+
+The expansion follows.
+
+Check {bits(start) <= address_bits} or report "the initial address does not fit".
+Check {0 < len(effects) <= 8} or report "describe one to eight effects".
+Let names be {[r.name for r in registers]}.
+Check {distinct(names) and 'program counter' not in names and item not in names} or report "duplicate or reserved quantity".
+Let indices be {range(len(effects))}.
+Let targets be {['program counter' if e.kind == 'jump' else e.target for e in effects]}.
+Let jumps be {[i for i in indices if effects[i].kind == 'jump']}.
+Check {flush or len(jumps) == 0} or report "specify that a taken jump discards all younger instructions".
+Check {not flush or len(jumps) > 0} or report "a jump policy needs a jump instruction".
+For each e in {effects}.
+    If {e.kind == 'jump'}.
+        Check {bits(e.value) <= address_bits} or report "jump address does not fit".
+    Otherwise.
+        Check {e.target in names} or report "declare the affected quantity before updating it".
+    End if.
+End for.
+
+# Store one word and one occupancy flag at each stage after the first.
+The system observes the incoming {item} as {word(width)}.
+The system observes whether the pipeline is stalled or running.
+The system remembers the program counter as {word(address_bits)}.
+Initially, the program counter is {start}.
+Let work be {range(1, len(stages))}.
+Let data be {['the incoming ' + item] + ['the ' + s + ' ' + item for s in stages[1:-1]] + ['the ' + item]}.
+For each i in {work}.
+    The system remembers {data[i]} as {word(width)}.
+    Initially, {data[i]} is 0.
+    The system remembers whether the {stages[i]} stage is occupied or empty.
+    Initially, the {stages[i]} stage is empty.
+End for.
+For each r in {registers}.
+    The system remembers the {r.name} as {word(r.width_of)}.
+    Initially, the {r.name} is {r.initial}.
+End for.
+
+The system reports the {stages[0]} address as {word(address_bits)}.
+The {stages[0]} address equals the program counter.
+The {stages[0]} address must equal the program counter.
+For each r in {reports}.
+    Check {r.name in names} or report "unknown reported quantity".
+    Let widths be {[v.width_of for v in registers if v.name == r.name]}.
+    The system reports the {r.label} as {word(widths[0])}.
+    The {r.label} equals the {r.name}.
+    The {r.label} must equal the {r.name}.
+End for.
+
+# Only occupied, advancing final stages commit their effects.
+Let enabled be {['the ' + ordinal(i) + ' effect is enabled' for i in indices]}.
+Let inactive be {['the ' + ordinal(i) + ' effect is not enabled' for i in indices]}.
+For each i in {indices}.
+    {enabled[i]} exactly when the pipeline is running and the {stages[-1]} stage is occupied and ({effects[i].guard}).
+End for.
+If {flush}.
+    Let jumping be {join(' or ', [enabled[i] for i in jumps])}.
+    The system reports whether the branch is taken.
+    The branch is taken exactly when {jumping}.
+    It must be true that (the branch is taken) equals ({jumping}).
+End if.
+Let advancing be {'the pipeline is running and the branch is not taken' if flush else 'the pipeline is running'}.
+
+# All actions read the old state. Two writers to the same location are a violation.
+For each name in {['program counter'] + data[1:] + names}.
+    If {name in data[1:]}.
+        Let position be {[i for i in work if data[i] == name]}.
+        Let i be {position[0]}.
+        Let prev be {'the ' + stages[i-1] + ' stage'}.
+        For each subject in {[name, 'the ' + stages[i] + ' stage']}.
+            Let empty be {'zero' if subject == name else 'empty'}.
+            Let action be {data[i-1] if subject == name else 'occupied'}.
+            Whenever the pipeline is stalled, {subject} must stay the same.
+            If {flush}.
+                Whenever the branch is taken, {subject} must become {empty}.
+            End if.
+            If {subject != name and i > 1}.
+                Whenever {advancing} and {prev} is empty, {subject} must become empty.
+                Whenever {advancing} and {prev} is occupied, {subject} must become occupied.
+            Otherwise.
+                Whenever {advancing}, {subject} must become {action}.
+            End if.
+            When the pipeline is stalled, {subject} stays the same.
+            If {flush}.
+                Otherwise, when the branch is taken, {subject} becomes {empty}.
+            End if.
+            If {subject != name and i > 1}.
+                Otherwise, when {prev} is empty, {subject} becomes empty.
+            End if.
+            Otherwise, {subject} becomes {action}.
+        End for.
+    Otherwise.
+        Let writes be {[i for i in indices if targets[i] == name]}.
+        For each i in {writes}.
+            For each j in {[k for k in writes if k < i]}.
+                Whenever {enabled[i]}, the {ordinal(j)} effect must not be enabled.
+            End for.
+            Let verb be {'increase by' if effects[i].kind == 'add' else 'decrease by' if effects[i].kind == 'subtract' else 'become'}.
+            Whenever {enabled[i]}, the {name} must {verb} {effects[i].value}.
+        End for.
+        For each i in {writes}.
+            Let action be {'increases by' if effects[i].kind == 'add' else 'decreases by' if effects[i].kind == 'subtract' else 'becomes'}.
+            {'when' if i == writes[0] else 'otherwise, when'} {enabled[i]}, the {name} {action} {effects[i].value}.
+        End for.
+        If {name == 'program counter'}.
+            {'otherwise, when' if flush else 'when'} the pipeline is stalled, the program counter stays the same.
+            Otherwise, the program counter increases by one.
+            Whenever the pipeline is stalled, the program counter must stay the same.
+            Whenever {advancing}, the program counter must increase by one.
+        Otherwise.
+            If {len(writes) > 0}.
+                Otherwise, the {name} stays the same.
+                Whenever {join(' and ', [inactive[i] for i in writes])}, the {name} must stay the same.
+            Otherwise.
+                At every step, the {name} stays the same.
+                The {name} must stay the same.
+            End if.
+        End if.
+    End if.
+End for.
+Show an example where the {stages[-1]} stage is occupied and the pipeline is running.
+If {flush}.
+    Show an example where the branch is taken.
+End if.

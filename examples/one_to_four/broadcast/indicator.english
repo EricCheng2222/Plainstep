@@ -1,0 +1,12 @@
+This specification describes an indicator.
+Its purpose is to toggle a light on each pulse.
+The system observes whether a pulse arrives.
+The system remembers whether the light is on or off.
+Initially, the light is off.
+When a pulse arrives and the light is off, the light becomes on.
+Otherwise, when a pulse arrives, the light becomes off.
+Otherwise, the light stays the same.
+Whenever a pulse arrives and the light is off, the light must become on.
+Whenever a pulse arrives and the light is on, the light must become off.
+Whenever not (a pulse arrives), the light must stay the same.
+The event interface carries whether a pulse arrives.

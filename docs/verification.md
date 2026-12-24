@@ -14,6 +14,19 @@ The last two commands deliberately fail. The lamp has two permitted outputs with
 
 A regular `compile` also diagnoses model issues. It reports gaps as warnings so partial specifications can still produce simulation models. On a composed design, an inconsistent environment or a failed or inconclusive safety proof stops code generation. Requirements on driven inputs are checked as part of system safety. See [composition](composition.md) for the assumption rules.
 
+## Check a connection independently
+
+The system proof evaluates the actual connected components. A [connection check](composition.md#verify-the-connections-independently) also substitutes arbitrary well-typed outputs for the named components and asks whether the remaining circuit violates any requirement in the block. This second query uses no environmental assumptions. A mismatch can be unreachable in the original system, so the diagnostic gives symbolic pin values instead of a trace from reset.
+
+```sh
+uv run plainstep check examples/software/ticket_counts.english --strict
+uv run plainstep compile examples/APB_minimal.english \
+  --target json --verified --challenge -o build/routes
+z3 build/routes/ConnectedSystem.connections.smt2
+```
+
+An `unsat` answer means no mismatch exists for this instance of the pattern. The proof is about the declared claims. A reader must still decide whether the direction, range boundaries, choice order, and treatment of invalid requests capture the intended behavior. `prove --smt2 FILE` appends the independent query to the system queries. A verified build saves it separately.
+
 ## Check the generated files
 
 Use `--verified` to check the selected implementation before replacing an earlier build. Add `--challenge` to make a gap or inconclusive uniqueness check block publication.

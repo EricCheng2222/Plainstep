@@ -1,0 +1,19 @@
+This specification describes a support desk.
+Its purpose is to route one ticket per call and track the number assigned to each team.
+
+Include "ticket_routing.english" as the classifier.
+Include "ticket_counter.english" as the counter.
+Use "patterns/count_by_queue.english" as the distribution pattern.
+
+The system contains a classifier called intake.
+The system contains four counters called incidents, accounts, invoices, and other.
+Connect the intake to all four counters through a distribution.
+
+Expose "an outage is reported" of the intake.
+Expose "the customer needs account help" of the intake.
+Expose "the question concerns an invoice" of the intake.
+Expose the queue of the intake.
+
+Whenever the queue is incident response, the count for invoices must stay the same.
+Whenever the queue is account support, the count for incidents must stay the same.
+Show an example where the count for incidents is one and the count for invoices is one.

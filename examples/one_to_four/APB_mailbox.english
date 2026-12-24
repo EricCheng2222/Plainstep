@@ -1,0 +1,32 @@
+This specification describes an APB mailbox.
+Its purpose is to retain one message at local address zero for the next reader.
+
+The system observes whether PSEL.
+The system observes whether PENABLE.
+The system observes whether PWRITE.
+The system observes PADDR as a 32-bit unsigned number.
+The system observes PWDATA as a 32-bit unsigned number.
+The system observes whether the peripheral is ready.
+The system reports whether PREADY.
+The system reports whether PSLVERR.
+The system reports PRDATA as a 32-bit unsigned number.
+
+PREADY exactly when PSEL and PENABLE and the peripheral is ready.
+PSLVERR exactly when PREADY and PADDR is not zero.
+Require PREADY is (PSEL and PENABLE and the peripheral is ready).
+Require PSLVERR is (PREADY and PADDR is not zero).
+
+The system remembers the message as a 32-bit unsigned number.
+Initially, the message is zero.
+A read succeeds exactly when PREADY and not (PSLVERR) and not (PWRITE).
+Report PRDATA as follows.
+When a read succeeds, report the message.
+Otherwise, report zero.
+When PREADY and not (PSLVERR) and PWRITE, the message becomes PWDATA.
+Otherwise, the message stays the same.
+Whenever PREADY and PWRITE and PADDR is zero, the message must become PWDATA.
+Whenever not (PREADY) or PSLVERR or not (PWRITE), the message must stay the same.
+Whenever a read succeeds, PRDATA must equal the message.
+Whenever not (a read succeeds), PRDATA must equal zero.
+
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.

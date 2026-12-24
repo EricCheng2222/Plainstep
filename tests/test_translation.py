@@ -19,6 +19,8 @@ examples = (
     sorted(Path("examples").glob("*.english"))
     + sorted(Path("examples/compact").glob("*.pspec"))
     + sorted(Path("examples/synthesis").glob("*.english"))
+    + sorted(Path("examples/software").glob("*.english"))
+    + [Path("examples/one_to_four/broadcast/fanout.english")]
 )
 
 
@@ -53,6 +55,24 @@ def test_python_mutations(tmp_path, old, new, error):
     assert old in py.read_text()
     py.write_text(py.read_text().replace(old, new))
     outcome = prove_python(m, py)
+    assert outcome.status == "different" and error in outcome.detail
+
+
+@pytest.mark.parametrize(
+    "spec,old,new,error",
+    [
+        ("ticket_routing", "'billing'", "'general_support'", "output.queue"),
+        ("ticket_routing", "'incident_response'", "'billing'", "output.queue"),
+        ("room_booking", "('book', 'cancel')", "('book', 'book')", "acceptance"),
+        ("room_booking", "v_action == 'book'", "v_action != 'book'", "output.request_succeeds"),
+    ],
+)
+def test_python_choice_mutations(tmp_path, spec, old, new, error):
+    model = load(f"examples/software/{spec}.english")
+    (py,) = emit(model, tmp_path, target="python")
+    assert old in py.read_text()
+    py.write_text(py.read_text().replace(old, new))
+    outcome = prove_python(model, py)
     assert outcome.status == "different" and error in outcome.detail
 
 

@@ -1,4 +1,5 @@
 This specification describes an accumulator CPU.
+Use "patterns/staged_execution.english" for this behavior.
 
 Process each eight-bit instruction through fetch, decode, and execute.
 Use eight-bit word addresses starting at zero.

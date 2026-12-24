@@ -1,0 +1,152 @@
+This pattern defines behavior.
+Read "Fetch as many consecutive {item:name}s as fit, up to {reads:1..4} per cycle".
+Read "Stop at the first unavailable {item}".
+Read "Each {item} is {width:1..256} bit[s] wide".
+Read "Use {address_bits:1..256}-bit word addresses starting at {start:number}".
+Read "Buffer up to {size:1..8} {noun:name} for {consumer:name}".
+Read "{consumer} takes the oldest {item}s first, up to {lanes:1..4} per cycle".
+Read "On a redirect, discard pending {item}s and resume at the target address next cycle".
+The expansion follows.
+
+Check {noun == item + ('s' if size > 1 else '')} or report "the buffer must hold the items being fetched".
+Check {bits(start) <= address_bits} or report "the initial address does not fit".
+Check {bits(size) <= address_bits} or report "the address space must be larger than the buffer".
+Check {max(reads, lanes) <= size} or report "the buffer must accommodate a full fetch or delivery".
+
+# A consumer can accept a prefix of the queue. Unused positions contain zero.
+Let modes be {['blocked', 'single', 'double', 'triple', 'quadruple'][:lanes+1]}.
+Let capacity be {'the ' + consumer + ' capacity'}.
+Let head be {'the ' + consumer + ' pointer'}.
+Let pointers be {['the fetch pointer', head]}.
+Let label be {'delivered word' if item == 'word' else item}.
+Let slots be {['the front word' if i == 0 else 'the back word' if i == size-1 else 'the ' + ordinal(i) + ' buffered word' for i in range(size)]}.
+Let offset be {['' if i == 0 else ' plus ' + text(i) for i in range(size+1)]}.
+Let accepted be {['the ' + ordinal(i) + ' read is accepted' for i in range(reads)]}.
+Let consumed be {['the ' + ordinal(i) + ' lane is consumed' for i in range(lanes)]}.
+Let available be {['the ' + ordinal(i) + ' port is ready' for i in range(reads)]}.
+
+The system observes whether a redirect is active.
+The system observes the target address as {word(address_bits)}.
+The system observes {capacity}, which can be {list_of(modes, 'or')}.
+For each i in {range(reads)}.
+    The system observes whether {available[i]}.
+End for.
+For each i in {range(reads)}.
+    The system observes the {ordinal(i)} word as {word(width)}.
+End for.
+For each pointer in {pointers}.
+    The system remembers {pointer} as {word(address_bits)}.
+    Initially, {pointer} is {start}.
+End for.
+The system remembers the depth as {word(bits(size))}.
+Initially, the depth is 0.
+For each slot in {slots}.
+    The system remembers {slot} as {word(width)}.
+    Initially, {slot} is 0.
+End for.
+For each i in {range(reads)}.
+    The system reports the {ordinal(i)} read address as {word(address_bits)}.
+End for.
+For each i in {range(reads)}.
+    The system reports whether {accepted[i]}.
+End for.
+For each i in {range(lanes)}.
+    The system reports whether the {ordinal(i)} lane is valid.
+End for.
+For each i in {range(lanes)}.
+    The system reports the {ordinal(i)} {label} address as {word(address_bits)}.
+End for.
+For each i in {range(lanes)}.
+    The system reports the {ordinal(i)} {label} as {word(width)}.
+End for.
+
+# Deliver the old prefix before making room for new items.
+Let capacities be {[capacity + ' is ' + mode for mode in modes]}.
+For each i in {range(lanes)}.
+    The {ordinal(i)} {label} address equals {head}{offset[i]}.
+    The {ordinal(i)} {label} equals {slots[i]}.
+    The {ordinal(i)} lane is valid exactly when a redirect is not active and the depth is greater than {i}.
+    {consumed[i]} exactly when the {ordinal(i)} lane is valid and ({join(' or ', capacities[i+1:])}).
+End for.
+For each i in {range(size)}.
+    Let retained be {['(' + capacities[k] + ' and the depth is greater than ' + text(i+k) + ')' for k in range(min(lanes+1, size-i))]}.
+    The {ordinal(i)} position is retained exactly when {join(' or ', retained)}.
+End for.
+For each i in {range(reads)}.
+    Let previous be {accepted[i-1] if i > 0 else 'a redirect is not active'}.
+    The {ordinal(i)} read address equals the fetch pointer{offset[i]}.
+    {accepted[i]} exactly when {previous} and {available[i]} and the {ordinal(size-i-1)} position is not retained.
+End for.
+
+# Both pointers advance by the length of their respective prefixes.
+For each pointer in {pointers}.
+    Let events be {accepted if pointer == 'the fetch pointer' else consumed}.
+    When a redirect is active, {pointer} becomes the target address.
+    For each i in {reverse(range(len(events)))}.
+        Otherwise, when {events[i]}, {pointer} increases by {i+1}.
+    End for.
+    Otherwise, {pointer} stays the same.
+End for.
+
+# The retained positions form a prefix. Append only the consecutive accepted reads.
+Let kept be {['the ' + ordinal(i) + ' position is retained' for i in range(size)]}.
+Let free be {['the ' + ordinal(i) + ' position is not retained' for i in range(size)]}.
+Let remaining be {[free[0]] + [kept[i-1] + ' and ' + free[i] for i in range(1, size)]}.
+When a redirect is active, the depth becomes zero.
+For each n in {range(size)}.
+    For each j in {reverse(range(min(reads, size-n)))}.
+        Otherwise, when {remaining[n]} and {accepted[j]}, the depth becomes {n+j+1}.
+    End for.
+    Otherwise, when {remaining[n]}, the depth becomes {n}.
+End for.
+Otherwise, the depth becomes {size}.
+For each i in {range(size)}.
+    When a redirect is active, {slots[i]} becomes zero.
+    For each k in {range(min(lanes+1, size-i))}.
+        Otherwise, when {capacities[k]} and the depth is greater than {i+k}, {slots[i]} becomes {slots[i+k]}.
+    End for.
+    For each j in {range(min(reads, i+1))}.
+        Otherwise, when {remaining[i-j]} and {accepted[j]}, {slots[i]} becomes the {ordinal(j)} word.
+    End for.
+    Otherwise, {slots[i]} becomes zero.
+End for.
+
+# Independently constrain depth, data, pointer movement and the first gap.
+Let distances be {['(the depth is ' + text(i) + ' and the fetch pointer is ' + head + offset[i] + ')' for i in range(size+1)]}.
+Let padding be {['(the depth is greater than ' + text(i) + ' or ' + slots[i] + ' is zero)' for i in range(size)]}.
+The distance is correct exactly when {join(' or ', distances)}.
+The padding is clear exactly when {join(' and ', padding)}.
+At all times, the depth must not exceed {size}.
+At all times, the distance must be correct.
+At all times, the padding must be clear.
+For each i in {range(lanes)}.
+    The {ordinal(i)} {label} address must equal {head}{offset[i]}.
+    The {ordinal(i)} {label} must equal {slots[i]}.
+    It must be true that (the {ordinal(i)} lane is valid) equals (the depth is at least {i+1} and a redirect is not active).
+End for.
+For each i in {range(reads)}.
+    The {ordinal(i)} read address must equal the fetch pointer{offset[i]}.
+    Let room be {['(' + capacities[k] + ' and the depth is at most ' + text(min(size, size-i-1+k)) + ')' for k in range(lanes+1)]}.
+    It must be true that ({accepted[i]}) equals (a redirect is not active and {join(' and ', available[:i+1])} and ({join(' or ', room)})).
+End for.
+For each pointer in {pointers}.
+    Let events be {accepted if pointer == 'the fetch pointer' else consumed}.
+    Let inactive be {['the ' + ordinal(i) + (' read is not accepted' if pointer == 'the fetch pointer' else ' lane is not consumed') for i in range(len(events))]}.
+    For each i in {reverse(range(len(events)))}.
+        Let exact be {events[i] if i+1 == len(events) else events[i] + ' and ' + inactive[i+1]}.
+        Whenever {exact}, {pointer} must increase by {i+1}.
+    End for.
+    Whenever a redirect is not active and {inactive[0]}, {pointer} must stay the same.
+    Whenever a redirect is active, {pointer} must become the target address.
+End for.
+For each i in {range(size)}.
+    For each k in {range(min(lanes+1, size-i))}.
+        Whenever a redirect is not active and {capacities[k]} and the depth is greater than {i+k}, {slots[i]} must become {slots[i+k]}.
+    End for.
+    For each j in {range(min(reads, i+1))}.
+        Whenever {remaining[i-j]} and {accepted[j]}, {slots[i]} must become the {ordinal(j)} word.
+    End for.
+End for.
+Show an example where {accepted[-1]}.
+Show an example where {consumed[-1]}.
+Show an example where the depth is {size} and a redirect is active.

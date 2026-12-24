@@ -96,22 +96,49 @@ def _bin(node, a, b):
     _unsupported(node)
 
 
+def _equal(a, b):
+    """Reduce equality of literal choice trees to the same Boolean guards.
+
+    The supported string expressions are constants and conditional selections.
+    Keeping them out of a large bit-vector miter avoids mixing theories. Never
+    assume a legal enum encoding or discard a branch of the Python program.
+    """
+    if not z3.is_string(a):
+        return a == b
+    seen = {}
+
+    def compare(x, y):
+        key = (x.get_id(), y.get_id())
+        if key not in seen:
+            if z3.is_app_of(x, z3.Z3_OP_ITE):
+                cond, yes, no = x.children()
+                result = z3.If(cond, compare(yes, y), compare(no, y))
+            elif z3.is_app_of(y, z3.Z3_OP_ITE):
+                result = compare(y, x)
+            else:
+                result = z3.simplify(x == y)
+            seen[key] = result
+        return seen[key]
+
+    return compare(a, b)
+
+
 def _compare(node, op, a, b):
     if isinstance(op, (ast.Is, ast.IsNot)):
         if type(a) is not type or type(b) is not type:
             _unsupported(node)
         return z3.BoolVal((a is b) == isinstance(op, ast.Is))
     if isinstance(op, ast.In) and z3.is_string(a) and type(b) is tuple:
-        return any_of(*(a == z3.StringVal(item) for item in b))
+        return any_of(*(_equal(a, z3.StringVal(item)) for item in b))
     if type(a) is frozenset and type(b) is frozenset:
         if not isinstance(op, (ast.Eq, ast.NotEq)):
             _unsupported(node)
         return z3.BoolVal((a == b) == isinstance(op, ast.Eq))
     x, y = _align(a, b, node)
     if isinstance(op, ast.Eq):
-        return x == y
+        return _equal(x, y)
     if isinstance(op, ast.NotEq):
-        return x != y
+        return z3.Not(_equal(x, y))
     if not z3.is_bv(x):
         _unsupported(node)
     if isinstance(op, ast.Lt):
@@ -342,7 +369,10 @@ def prove_python(model, path, timeout_ms=30000, export=None):
     ):
         for s in group:
             a, b = _align(observed[s.name], _symbolic(expected[s.name], s.type), initial)
-            differences[f"{label}.{s.name}"] = a != b if label == "reset" else z3.And(legal, a != b)
+            different = z3.Not(_equal(a, b))
+            differences[f"{label}.{s.name}"] = (
+                different if label == "reset" else z3.And(legal, different)
+            )
     solver = z3.Solver()
     solver.set(timeout=timeout_ms)
     solver.add(typed, z3.Or(*differences.values()))

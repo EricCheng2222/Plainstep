@@ -1,0 +1,115 @@
+This pattern connects one controller to many peripherals.
+By default, each peripheral is an APB slave.
+Call the connection decoder by default.
+The controller needs the APB interface carrying PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+Each peripheral needs the APB interface carrying PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+Let address_bits be the width of "PADDR" of the controller.
+Let data_bits be the width of "PWDATA" of the controller.
+Each peripheral needs a disjoint range of addresses within "PADDR" of the controller.
+The caller must state "Unmapped accesses must return an error".
+The caller must state "At most one peripheral may be selected".
+
+The expansion follows.
+
+Check {controller not in peripherals} or report "the controller cannot be its own destination".
+
+# Generate one ordinary component. Repeated definitions share one clock domain.
+By default, all components share the same clock and reset.
+The system contains a {system} {link} called {link}.
+Connect the APB interface of the {controller} to the APB interface of the {link}.
+If {'request' in interfaces[controller]}.
+    By default, expose the request interface of the {controller}.
+End if.
+Let indices be {range(len(peripherals))}.
+Let reserved be {['a', 'an', 'the', 'psel', 'penable', 'pwrite', 'paddr', 'pwdata', 'pready', 'pslverr', 'prdata']}.
+Let labels be {['port ' + p if p in reserved else p for p in peripherals]}.
+For each i in {indices}.
+    Let p be {peripherals[i]}.
+    Connect "{labels[i]} is selected" of the {link} to PSEL of the {p}.
+    Connect shared PENABLE of the {link} to PENABLE of the {p}.
+    Connect shared PWRITE of the {link} to PWRITE of the {p}.
+    Connect "{labels[i]} address" of the {link} to PADDR of the {p}.
+    Connect shared PWDATA of the {link} to PWDATA of the {p}.
+    Connect PREADY of the {p} to "{labels[i]} PREADY" of the {link}.
+    Connect PSLVERR of the {p} to "{labels[i]} PSLVERR" of the {link}.
+    Connect PRDATA of the {p} to "{labels[i]} PRDATA" of the {link}.
+    If {'peripheral_is_ready' in inputs[p]}.
+        By default, expose "the peripheral is ready" of the {p} as the {p} port is ready.
+    End if.
+End for.
+
+# State the contract at the endpoints. It must hold even for arbitrary replies.
+# For non-wrapping ranges, unsigned distance from the base identifies every hit.
+Let selections be {['[psel of the ' + p + ']' for p in peripherals]}.
+Check the connections with arbitrary outputs from {list_of([controller] + peripherals)}.
+For each i in {indices}.
+    Let p be {peripherals[i]}.
+    Require [PADDR of the {p}] plus {first[p]} is [PADDR of the {controller}].
+    Require [PSEL of the {p}] is ([PSEL of the {controller}] and [PADDR of the {p}] is at most {span[p]}).
+    Require [PENABLE of the {p}] is [PENABLE of the {controller}].
+    Require [PWRITE of the {p}] is [PWRITE of the {controller}].
+    Require [PWDATA of the {p}] is [PWDATA of the {controller}].
+    For each other in {peripherals[:i]}.
+        Require not ([PSEL of the {p}] and [PSEL of the {other}]).
+    End for.
+    Require not ([PSEL of the {p}] and [PENABLE of the {p}]) or ([PREADY of the {controller}] is [PREADY of the {p}]).
+    Require not ([PSEL of the {p}] and [PREADY of the {controller}]) or ([PSLVERR of the {controller}] is [PSLVERR of the {p}]).
+    Require not ([PSEL of the {p}] and [PREADY of the {controller}] and not ([PSLVERR of the {controller}]) and not ([PWRITE of the {controller}])) or ([PRDATA of the {controller}] is [PRDATA of the {p}]).
+End for.
+Require not ([PREADY of the {controller}]) or ([PSEL of the {controller}] and [PENABLE of the {controller}]).
+Require not ([PSLVERR of the {controller}]) or [PREADY of the {controller}].
+Require [PRDATA of the {controller}] is zero or ([PREADY of the {controller}] and not ([PSLVERR of the {controller}]) and not ([PWRITE of the {controller}])).
+Require not ([PSEL of the {controller}] and [PENABLE of the {controller}] and not ({join(' or ', selections)})) or ([PREADY of the {controller}] and [PSLVERR of the {controller}] and [PRDATA of the {controller}] is zero).
+End of connection checks.
+
+The definition of the {system} {link} follows.
+This specification describes the {system} {link}.
+Its purpose is to select a peripheral and return only its response.
+The system observes whether PSEL.
+The system observes whether PENABLE.
+The system observes whether PWRITE.
+The system observes PADDR as {word(address_bits)}.
+The system observes PWDATA as {word(data_bits)}.
+The system reports whether PREADY.
+The system reports whether PSLVERR.
+The system reports PRDATA as {word(data_bits)}.
+The APB interface carries PSEL, PENABLE, PWRITE, PADDR, PWDATA, PREADY, PSLVERR, and PRDATA.
+
+The system reports whether shared PENABLE.
+The system reports whether shared PWRITE.
+The system reports shared PWDATA as {word(data_bits)}.
+Shared PENABLE exactly when PENABLE.
+Shared PWRITE exactly when PWRITE.
+Shared PWDATA equals PWDATA.
+For each i in {indices}.
+    Let p be {peripherals[i]}.
+    Let name be {labels[i]}.
+    The system reports whether {name} is selected.
+    The system reports {name} address as {word(address_bits)}.
+    The system observes whether {name} PREADY.
+    The system observes whether {name} PSLVERR.
+    The system observes {name} PRDATA as {word(data_bits)}.
+    {name} is selected exactly when PSEL and PADDR is at least {first[p]} and PADDR is at most {last[p]}.
+    {name} address equals PADDR minus {first[p]}.
+End for.
+
+Let hits be {[n + ' is selected' for n in labels]}.
+Let ready be {['(' + n + ' is selected and ' + n + ' pready)' for n in labels]}.
+Let failed be {['(' + n + ' is selected and ' + n + ' pslverr)' for n in labels]}.
+An access is active exactly when PSEL and PENABLE.
+A window matches exactly when {join(' or ', hits)}.
+PREADY exactly when an access is active and (not (a window matches) or {join(' or ', ready)}).
+PSLVERR exactly when PREADY and (not (a window matches) or {join(' or ', failed)}).
+A read succeeds exactly when PREADY and not (PSLVERR) and not (PWRITE).
+Report PRDATA as follows.
+For each i in {indices}.
+    {'when' if i == 0 else 'otherwise, when'} a read succeeds and {hits[i]}, report {labels[i]} PRDATA.
+End for.
+Otherwise, report zero.
+For each name in {labels}.
+    Show an example where {name} is selected and PENABLE.
+End for.
+If {has_gaps}.
+    Show an example where an access is active and not (a window matches).
+End if.
+End of definition.

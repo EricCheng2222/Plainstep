@@ -8,7 +8,7 @@ from .english import _stem, checked_phrase
 from .ir import SpecError
 
 
-def _members(words, at):
+def _members(words, at, *, limit=8):
     prefix, sep, last = words.rpartition(" and ")
     if not sep:
         raise SpecError("finish the list of subjects with 'and'", at)
@@ -19,8 +19,13 @@ def _members(words, at):
             raise SpecError("use subjects, without properties, in a group", at)
     if len({_stem(item).replace("-", " ") for item in subjects}) != len(subjects):
         raise SpecError("a group needs distinct subjects", at)
-    if len(subjects) > 8:
-        raise SpecError("a group holds two to eight subjects", at)
+    if len(subjects) > limit:
+        raise SpecError(
+            "a group holds two to eight subjects"
+            if limit == 8
+            else f"a group holds at most {limit} subjects",
+            at,
+        )
     return subjects
 
 

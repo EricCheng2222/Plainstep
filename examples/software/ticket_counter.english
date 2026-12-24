@@ -1,0 +1,12 @@
+This specification describes a ticket counter.
+Its purpose is to count assigned requests without wrapping when the count reaches its limit.
+
+The system observes whether a ticket arrives.
+The system remembers the total as a 16-bit unsigned number.
+Initially, the total is zero.
+
+When a ticket arrives and the total is less than 65535, the total increases by one.
+Otherwise, the total stays the same.
+
+Whenever a ticket arrives and the total is less than 65535, the total must increase by one.
+Whenever not (a ticket arrives) or the total is 65535, the total must stay the same.

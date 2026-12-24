@@ -12,10 +12,16 @@ from plainstep.codegen import Verilog
 from plainstep.proof import prove
 from plainstep.runtime import Machine
 
+
+def compile_example(source):
+    return compile_text(source, base_dir="examples")
+
+
 CPU = Path("examples/accumulator.english").read_text()
 FETCH = Path("examples/dual_fetch.english").read_text()
 
 COMMANDS = """This specification describes a command processor.
+Use "patterns/staged_execution.english" for this behavior.
 Process each four-bit command through read, check, schedule, and apply.
 Use six-bit word addresses starting at 63.
 A stall pauses the whole pipeline.
@@ -34,14 +40,14 @@ def test_expanded_english_recompiles_to_identical_logic(name, capsys):
     text = capsys.readouterr().out
     if name in ("accumulator", "dual_fetch"):
         assert text == Path(f"examples/expanded/{name}.english").read_text()
-    before, after = compile_text(Path(path).read_text()), compile_text(text)
+    before, after = compile_example(Path(path).read_text()), compile_text(text)
     assert Verilog(before).source() == Verilog(after).source()
     assert [c.label for c in before.claims] == [c.label for c in after.claims]
     assert expand(text) == text
 
 
 def test_four_stages_include_bubbles_stalls_and_a_real_zero_command():
-    model = compile_text(COMMANDS)
+    model = compile_example(COMMANDS)
     assert challenge(model).status == "unique"
     machine = Machine(model)
 
@@ -60,7 +66,8 @@ def test_four_stages_include_bubbles_stalls_and_a_real_zero_command():
 
 
 def test_simultaneous_updates_read_old_values():
-    model = compile_text("""This specification describes a swap.
+    model = compile_example("""This specification describes a swap.
+    Use "patterns/staged_execution.english" for this behavior.
     Process each one-bit command through read and execute.
     Use one-bit word addresses starting at one.
     A stall pauses the whole pipeline.
@@ -79,13 +86,14 @@ def test_simultaneous_updates_read_old_values():
 
 def test_conflicting_effects_fail_instead_of_hiding_a_write():
     source = COMMANDS + "If the command is zero, add three to the balance."
-    result = prove(compile_text(source))
+    result = prove(compile_example(source))
     assert result.status == "refuted"
     assert "the first effect must not be enabled" in result.counterexample[-1].failures[0]
 
 
 def stream(reads, size, lanes):
     return f"""This specification describes a sample reader.
+    Use "patterns/ordered_stream.english" for this behavior.
     Fetch as many consecutive samples as fit, up to {reads} per cycle.
     Stop at the first unavailable sample.
     Each sample is eight bits wide.
@@ -100,7 +108,7 @@ def stream(reads, size, lanes):
     "reads,size,lanes", [(1, 1, 1), (1, 2, 2), (2, 3, 1), (3, 4, 2), (4, 8, 4)]
 )
 def test_asymmetric_streams_have_complete_reachable_claims(reads, size, lanes):
-    model = compile_text(stream(reads, size, lanes))
+    model = compile_example(stream(reads, size, lanes))
     assert model.initial()["playback_pointer"] == 15
     result = prove(model)
     assert result.status == "proved" and not result.missing(model)
@@ -108,7 +116,7 @@ def test_asymmetric_streams_have_complete_reachable_claims(reads, size, lanes):
 
 
 def test_three_ports_stop_at_first_gap_and_reuse_slots_freed_on_the_edge():
-    machine = Machine(compile_text(stream(3, 3, 2)))
+    machine = Machine(compile_example(stream(3, 3, 2)))
 
     def step(second_ready, capacity):
         frame = machine.step(
@@ -141,7 +149,7 @@ def test_three_ports_stop_at_first_gap_and_reuse_slots_freed_on_the_edge():
 
 
 def test_an_author_can_add_an_independent_claim_and_get_a_failure():
-    model = compile_text(
+    model = compile_example(
         FETCH + "Whenever the first port is ready, the first read must be accepted."
     )
     result = prove(model)
@@ -155,9 +163,9 @@ def test_an_author_can_add_an_independent_claim_and_get_a_failure():
         (CPU, "decode, and execute", "execute, and execute", "distinct"),
         (CPU, "255, add", "256, add", "fit"),
         (CPU, "A taken jump discards all younger instructions.", "", "jump discards"),
-        (CPU, "add the instruction", "send the instruction", "an effect"),
+        (CPU, "add the instruction", "send the instruction", "no rule"),
         (CPU, "to the accumulator", "to the balance", "declare"),
-        (CPU, "address zero.", "address 256.", "from 0 to 255"),
+        (CPU, "address zero.", "address 256.", "jump address does not fit"),
         (FETCH, "two instructions for", "one instruction for", "accommodate"),
         (FETCH, "30-bit", "one-bit", "address space"),
         (FETCH, "Each instruction", "Each packet", "expected"),
@@ -169,7 +177,7 @@ def test_an_author_can_add_an_independent_claim_and_get_a_failure():
 def test_invalid_contracts_report_the_original_location(source, before, after, detail):
     edited = source.replace(before, after)
     with pytest.raises(SpecError, match=detail) as caught:
-        compile_text(edited)
+        compile_example(edited)
     assert 0 < caught.value.at.line <= len(edited.splitlines())
 
 

@@ -48,7 +48,7 @@ def _sentences(source):
     text = re.sub(r"#[^\n]*", lambda m: " " * len(m[0]), source)
     # The full stop in an included filename is part of the path. Mask quoted
     # spans only while finding sentence boundaries, retaining source offsets.
-    boundaries = re.sub(r'"[^"\n]*"', lambda m: "x" * len(m[0]), text)
+    boundaries = re.sub(r'"[^"\n]*"|\{[^{}\n]*\}', lambda m: "x" * len(m[0]), text)
     for m in re.finditer(r"[^.]*\.|[^.]+$", boundaries):
         sentence = text[m.start() : m.end()].strip()
         if not sentence:
@@ -60,7 +60,7 @@ def _sentences(source):
         if sentence == ".":
             raise SpecError("empty sentence", at)
         normalized = re.sub(r"\s*,\s*", ", ", " ".join(sentence[:-1].split())).strip()
-        if path := re.match(r'include\s+("[^"\n]*")', sentence, re.I):
+        if path := re.match(r'(?:include|use)\s+("[^"\n]*")', sentence, re.I):
             # English whitespace normalization must not select a different file.
             normalized = re.sub(r'"[^"]*"', lambda _: path[1], normalized, count=1)
         yield at, normalized
