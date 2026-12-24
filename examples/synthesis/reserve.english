@@ -1,0 +1,16 @@
+This specification describes a capacity reserve.
+Its purpose is to run background work while keeping capacity for an unexpected priority task.
+
+The system observes whether a priority task is requested.
+The system observes whether a background task is available.
+The system decides whether a background task is admitted.
+The system controls the capacity as a two-bit unsigned number.
+Initially, the capacity is two.
+
+Whenever a priority task is requested, the capacity must be at least one.
+A background task is admitted only when a background task is available and the capacity is at least one.
+Whenever a background task is admitted, the capacity must decrease by one.
+Whenever a background task is not admitted, the capacity must become two.
+
+Prefer that a background task is admitted.
+Show an example where a background task is available and a background task is not admitted.

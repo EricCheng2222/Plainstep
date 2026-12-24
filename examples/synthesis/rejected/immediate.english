@@ -1,0 +1,9 @@
+This specification describes an impossible arbiter.
+Its purpose is to show why a single grant cannot immediately serve two clients.
+
+The system observes whether the reader is waiting.
+The system observes whether the writer is waiting.
+The system chooses the grant, which can be idle, reading, or writing.
+
+Whenever the reader is waiting, the grant must be reading.
+Whenever the writer is waiting, the grant must be writing.

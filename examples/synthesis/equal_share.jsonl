@@ -1,0 +1,9 @@
+{"inputs": {"parser_is_ready": true, "renderer_is_ready": true, "indexer_is_ready": true}, "outputs": {"parser_is_running": true, "renderer_is_running": true, "indexer_is_running": false}}
+{"inputs": {"parser_is_ready": true, "renderer_is_ready": true, "indexer_is_ready": true}, "outputs": {"parser_is_running": true, "renderer_is_running": false, "indexer_is_running": true}}
+{"inputs": {"parser_is_ready": true, "renderer_is_ready": true, "indexer_is_ready": true}, "outputs": {"parser_is_running": false, "renderer_is_running": true, "indexer_is_running": true}}
+{"inputs": {"parser_is_ready": true, "renderer_is_ready": true, "indexer_is_ready": true}, "outputs": {"parser_is_running": true, "renderer_is_running": true, "indexer_is_running": false}}
+{"inputs": {"parser_is_ready": true, "renderer_is_ready": true, "indexer_is_ready": true}, "outputs": {"parser_is_running": true, "renderer_is_running": false, "indexer_is_running": true}}
+{"inputs": {"parser_is_ready": true, "renderer_is_ready": true, "indexer_is_ready": true}, "outputs": {"parser_is_running": false, "renderer_is_running": true, "indexer_is_running": true}}
+{"inputs": {"parser_is_ready": false, "renderer_is_ready": true, "indexer_is_ready": true}, "outputs": {"parser_is_running": false, "renderer_is_running": true, "indexer_is_running": true}}
+{"inputs": {"parser_is_ready": true, "renderer_is_ready": false, "indexer_is_ready": false}, "outputs": {"parser_is_running": true, "renderer_is_running": false, "indexer_is_running": false}}
+{"inputs": {"parser_is_ready": false, "renderer_is_ready": false, "indexer_is_ready": false}, "outputs": {"parser_is_running": false, "renderer_is_running": false, "indexer_is_running": false}}

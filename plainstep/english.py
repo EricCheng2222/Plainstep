@@ -63,6 +63,16 @@ def _stem(phrase):
     return re.sub(r"^(?:a|an|the) ", "", phrase)
 
 
+def checked_phrase(phrase, at):
+    if not _WORDS.fullmatch(phrase) or re.search(
+        r"\b(and|or|plus|minus|times|must|exactly|equals|not)\b", phrase
+    ):
+        raise SpecError(f"expected a simple noun or fact phrase, found {phrase!r}", at)
+    if _number(phrase) is not None:
+        raise SpecError(f"{phrase!r} is already a number", at)
+    return phrase
+
+
 def _pascal(phrase):
     return "".join(word.capitalize() for word in re.split("[- ]", _stem(phrase)))
 
@@ -85,7 +95,8 @@ class English:
     def __init__(self, source):
         from .behavior import expand_sentences
 
-        self.sentences = iter(expand_sentences(source))
+        # The synthesizer also parses located sentences before and after solving.
+        self.sentences = iter(expand_sentences(source) if isinstance(source, str) else source)
         self.at = Location(1, 1)
         self.symbols = {}  # phrase -> (identifier, positive polarity)
         self.roles = {}
@@ -98,13 +109,7 @@ class English:
         raise SpecError(message, self.at)
 
     def checked_phrase(self, phrase):
-        if not _WORDS.fullmatch(phrase) or re.search(
-            r"\b(and|or|plus|minus|times|must|exactly|equals|not)\b", phrase
-        ):
-            self.error(f"expected a simple noun or fact phrase, found {phrase!r}")
-        if _number(phrase) is not None:
-            self.error(f"{phrase!r} is already a number")
-        return phrase
+        return checked_phrase(phrase, self.at)
 
     def bind(self, phrase, role):
         self.checked_phrase(phrase)
@@ -181,6 +186,8 @@ class English:
             start, end, op = splits[-1]
             left, right = self.expr(text[:start]), self.expr(text[end:])
             return Expr(op, self.at, (left, right))
+        if text.startswith("not (") and text.endswith(")"):
+            return Expr("not", self.at, (self.expr(text[5:-1]),))
         if text.startswith("(") and text.endswith(")"):
             return self.expr(text[1:-1])
         near = get_close_matches(text, self.symbols, n=1, cutoff=0.52)
@@ -301,6 +308,8 @@ class English:
         self.parsed.updates.append(Equation(key, value, start))
 
     def obligation(self, text):
+        if text.startswith("require "):
+            return self.expr(text.removeprefix("require "))
         subject, modal, rest = text.partition(" must ")
         if not modal:
             self.error("state the obligation with 'must'")
@@ -359,9 +368,56 @@ class English:
             test = self.obligation(consequence)
         elif text.startswith("it must be true that "):
             test = self.expr(text.removeprefix("it must be true that "))
+        elif " only when " in text:
+            condition, required = text.split(" only when ", 1)
+            trigger, test = self.expr(condition), self.expr(required)
         else:
             test = self.obligation(text)
         self.parsed.claims.append(Claim(kind, label + ".", test, self.at, trigger, within))
+
+    def report_cases(self, phrase):
+        """An ordered, total expression for a reported value, including synthesized ones."""
+        start = self.at
+        fact = phrase.startswith("whether ")
+        phrase = phrase.removeprefix("whether ")
+        if phrase not in self.symbols:
+            self.error(f"unknown output {phrase!r}")
+        name, positive = self.symbols[phrase]
+        if not positive or self.roles[name] != "output" or fact != (name in self.facts):
+            self.error("use the positive form of a declared output, with 'whether' for a fact")
+        branches = []
+        while True:
+            row = next(self.sentences, None)
+            if not row:
+                self.error("finish the report with 'Otherwise, report ...' or 'Always report ...'")
+            self.at, sentence = row
+            text = sentence.lower()
+            if branches:
+                if not text.startswith("otherwise, "):
+                    self.error("expected 'Otherwise, ...' in report")
+                text = text.removeprefix("otherwise, ")
+            conditional = text.startswith("when ")
+            if conditional:
+                guard, text = self.split_condition(text[5:])
+            if not conditional and not branches:
+                if not text.startswith("always "):
+                    self.error("start with 'When ...' or 'Always report ...'")
+                text = text.removeprefix("always ")
+            if not text.startswith("report "):
+                self.error("expected 'report' followed by a value")
+            raw = text.removeprefix("report ")
+            if fact:
+                if raw not in ("yes", "no"):
+                    self.error("report yes or no for a fact")
+                value = Expr("literal", self.at, value=raw == "yes")
+            else:
+                value = self.expr(raw)
+            if not conditional:
+                break
+            branches.append((self.at, guard, value))
+        for at, guard, selected in reversed(branches):
+            value = Expr("if", at, (guard, selected, value))
+        self.parsed.equations.append(("emit", Equation(name, value, start)))
 
     def definition(self, text, separator):
         phrase, condition = text.split(separator, 1)
@@ -397,6 +453,8 @@ class English:
             elif m := re.fullmatch(r"the system (observes|remembers|reports) (.+)", text):
                 role = {"observes": "input", "remembers": "state", "reports": "output"}[m[1]]
                 self.declaration(role, m[2])
+            elif m := re.fullmatch(r"report (.+) as follows", text):
+                self.report_cases(m[1])
             elif text.startswith("when "):
                 self.update(text)
             elif text.startswith("at every step, "):
@@ -407,6 +465,8 @@ class English:
                     ("whenever ", "at all times, ", "assume that ", "show an example where ")
                 )
                 or " must " in text
+                or " only when " in text
+                or text.startswith("require ")
             ):
                 self.claim(text, sentence)
             elif " exactly when " in text:

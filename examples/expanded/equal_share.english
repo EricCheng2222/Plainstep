@@ -1,0 +1,53 @@
+This specification describes an equal share dispatcher.
+Its purpose is to give each worker two turns in every three steps while all three remain ready.
+The system observes whether the parser is ready.
+The system observes whether the renderer is ready.
+The system observes whether the indexer is ready.
+The system reports whether the parser is running.
+The system reports whether the renderer is running.
+The system reports whether the indexer is running.
+Require not (the parser is running and the renderer is running and the indexer is running).
+The parser is running only when the parser is ready.
+The renderer is running only when the renderer is ready.
+The indexer is running only when the indexer is ready.
+The parser is satisfied exactly when the parser is running or the parser is not ready.
+The renderer is satisfied exactly when the renderer is running or the renderer is not ready.
+The indexer is satisfied exactly when the indexer is running or the indexer is not ready.
+Whenever the parser is ready, the parser must be satisfied within one step.
+Whenever the renderer is ready, the renderer must be satisfied within one step.
+Whenever the indexer is ready, the indexer must be satisfied within one step.
+All workers are ready exactly when the parser is ready and the renderer is ready and the indexer is ready.
+Whenever all workers are ready, require not (the parser is running and the renderer is running and the indexer is running) and (the parser is running or the renderer is running) and (the parser is running or the indexer is running) and (the renderer is running or the indexer is running).
+The parser is resting exactly when the parser is not running or not (all workers are ready).
+The renderer is resting exactly when the renderer is not running or not (all workers are ready).
+The indexer is resting exactly when the indexer is not running or not (all workers are ready).
+Whenever all workers are ready, the parser must be resting within two steps.
+Whenever all workers are ready, the renderer must be resting within two steps.
+Whenever all workers are ready, the indexer must be resting within two steps.
+Show an example where the parser is running and the indexer is running.
+The system remembers the wait for the renderer as a 1-bit unsigned number.
+Initially, the wait for the renderer is 0.
+When the renderer is satisfied, the wait for the renderer becomes zero.
+Otherwise, when the renderer is ready, the wait for the renderer becomes one.
+Otherwise, the wait for the renderer stays the same.
+The system remembers the wait for the indexer as a 1-bit unsigned number.
+Initially, the wait for the indexer is 0.
+When the indexer is satisfied, the wait for the indexer becomes zero.
+Otherwise, when the indexer is ready, the wait for the indexer becomes one.
+Otherwise, the wait for the indexer stays the same.
+Report whether the parser is running as follows.
+When the wait for the renderer is 0 and the parser is ready, report yes.
+Otherwise, when the parser is ready and the renderer is not ready, report yes.
+Otherwise, when the parser is ready and the indexer is not ready, report yes.
+Otherwise, report no.
+Report whether the renderer is running as follows.
+When the wait for the indexer is 0 and the renderer is ready, report yes.
+Otherwise, when the parser is not ready and the renderer is ready, report yes.
+Otherwise, when the renderer is ready and the indexer is not ready, report yes.
+Otherwise, report no.
+Report whether the indexer is running as follows.
+When the parser is not ready and the indexer is ready, report yes.
+Otherwise, when the renderer is not ready and the indexer is ready, report yes.
+Otherwise, when the wait for the indexer is 1 and the indexer is ready, report yes.
+Otherwise, when the wait for the renderer is 1 and the indexer is ready, report yes.
+Otherwise, report no.

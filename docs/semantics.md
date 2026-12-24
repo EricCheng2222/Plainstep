@@ -18,7 +18,43 @@ For a fixed spec, the safety predicate P at a step is the conjunction of all che
 - For an ordinary requirement with guard G and consequence C, require G ⇒ C. An omitted guard is true. C may compare current values with the computed next state.
 - For a bounded response, require every trigger at time t to have some response at t through t + N inclusive. The verifier adds an N-bit history of unanswered triggers, initially zero. A response clears it. On other steps the history shifts, inserting the current trigger at bit zero. An unanswered oldest bit at the current deadline is a violation. Multiple obligations can overlap without postponing an earlier deadline.
 
-The history is verification state. It is absent from the exported implementation. The simulator reports the earliest remaining deadline for each property. Ending a trace with a pending obligation is inconclusive about that future response. The simulator prints a warning and returns success if no violation has occurred yet.
+The history is verification state. The exported implementation omits these shift registers. A synthesized controller may remember a smaller waiting counter when its decisions need that information. The simulator reports the earliest remaining deadline for each property. Ending a trace with a pending obligation is inconclusive about that future response. The simulator prints a warning and returns success if no violation has occurred yet.
+
+## Controller synthesis
+
+The [synthesis examples](synthesis.md) use a fully observed, finite safety game. In the open model, a joint action `a` supplies all chosen output values and controlled next-state values at once. Explicit equations still apply. The environment picks a legal input `i`, then the controller picks `a` knowing the current state and input. Assumptions can depend only on external inputs. The solver rejects contradictory assumptions before searching.
+
+### From obligations to a policy
+
+The [contract parser](../plainstep/contract.py) computes which input expressions influence an obligation, an update or a preference. An input-only comparison can contribute one Boolean observation even if its operands are wide. Z3 enumerates the satisfiable combinations of these observations under the assumptions. Equal observations must give equal checks, state updates and preference scores at fixed state and action. Each combination has a concrete witness. Stable ordering of observation values keeps solver enumeration order out of the resulting rules.
+
+Let `s` include the authored state and one age for each bounded response. Age zero means no outstanding trigger. The first unanswered trigger sets the next age to one. Further steps without a response increment the age even if a new trigger arrives. At age N the response is compulsory. A response clears all pending triggers for that obligation. This retains the oldest unanswered trigger, which has the earliest deadline.
+
+The [game solver](../plainstep/game.py) explores the states reachable from reset by any locally safe actions. Write `P(s,i,a)` for the step checks and `T(s,i,a)` for the successor, including ages. Starting with the entire explored set, repeatedly apply
+
+```
+W_next = { s in W | for every legal i, there exists an a
+                     with P(s,i,a) and T(s,i,a) in W }
+```
+
+The set can only shrink. A work queue propagates each loss to predecessors whose last possible response to some input just disappeared. The fixed point contains exactly the explored states from which a controller can preserve the checks indefinitely. A loss at reset means the environment can force a violation. A search budget or query timeout yields `INCONCLUSIVE`.
+
+For every state and input reached by the chosen policy, rank the actions that satisfy `P` and stay in the winning set. Compare preferences lexicographically in document order. Ignore a preference whose guard is false. Break remaining ties by the first differing decision in declaration order, using the lowest encoded value. The objective is local to this transition, with future safety compulsory. Covers and purpose text have no effect on this ranking.
+
+The [policy generator](../plainstep/policy.py) compacts decisions into ordered rules, removing irrelevant tests and widening numeric ranges only where other required results remain distinguishable. It uses ordinary state for any waiting ages needed by the rules. Remaining histories stay in the proof.
+
+### What a synthesis certificate checks
+
+The [certificate checker](../plainstep/certificate.py) uses a second, symbolic encoding. It represents pending triggers with the same shift registers used by `prove`. An age of zero corresponds to a zero register. An age of j greater than zero corresponds to a register whose highest set bit is j − 1. Newer unanswered triggers may occupy the lower bits.
+
+1. For each excluded state in order, fix the environment's witness input. Check that it is legal and no typed joint action can both pass the checks and avoid all earlier losses. Induction on the order of exclusion justifies each loss, including a claim of unrealizability at reset.
+2. Reparse the expanded rules. Compare the external interface, authored state, fixed definitions and claims with the open contract. Reset must establish the first policy state with empty history.
+3. For every state in the selected policy, leave **all legal raw inputs** symbolic. Check that the state relation is feasible. Search for a violation of the original checks, a mismatch with the chosen action, a missing input case or a successor outside the specified state and history relation. This establishes closure from reset for arbitrary execution length.
+4. At the same input, state and history, allow a second, independent joint action. Search for a safe alternative outside the proven losses that outranks the selected action. Check the final tie-break, absence of unreported ties and the alternatives shown to reviewers.
+
+`plainstep synthesize FILE --smt2 policy.smt2` saves the symbolic queries, each with an expected result. Structural checks such as matching source declarations run in the compiler. The separate `prove --smt2` output covers induction on the closed model. A specific inductive relation supplied by synthesis can succeed even when a general depth-limited induction search returns `UNKNOWN`.
+
+The result depends on the grammar, group expansion, type checker, symbolic encoding and SMT solver. It establishes the contract as interpreted by these components. It cannot decide whether the author chose the right assumptions, priorities or meaning of fairness. Use independent examples and review the [expanded documents](../examples/expanded/) before relying on a policy.
 
 ## Proof search
 
@@ -56,6 +92,8 @@ The verifier separately searches from reset for an example of every “Show an e
 - **UNKNOWN** means the safety proof was incomplete or failed, a query timed out, or an arbitrary candidate could not be reached within the bound.
 
 Use `prove --challenge` to include this result in a review and require uniqueness for success. This optional check supports single-step claims with output-independent assumptions and state invariants. It excludes delayed responses. An incorrect but completely specified policy can still be unique. Review the intended policy separately.
+
+For synthesized models, `challenge` asks about the closed model's hard local claims alone. `synthesize --no-ties` asks whether multiple winning decisions remain equally preferred in reachable cases after applying the original priorities and bounded deadlines. The two checks answer different questions.
 
 ## Source equivalence
 

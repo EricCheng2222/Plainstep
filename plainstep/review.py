@@ -58,7 +58,8 @@ def _claim_source(source, at):
     raise AssertionError("missing claim terminator")
 
 
-def write_review(path, model, source, result, comparisons=(), probe=None):
+def write_review(path, document, source, result, comparisons=(), probe=None):
+    model = document.model
     digest = sha256(source.encode()).hexdigest()
     reading = Reading(model)
     sentences = dict(_sentences(source)) if model.phrases else {}
@@ -138,6 +139,19 @@ def write_review(path, model, source, result, comparisons=(), probe=None):
             f'<p class="warn">{len(missing)} unwitnessed trigger(s) or scenario(s). '
             "A requirement can hold because its trigger never happens. Review the assumptions.</p>"
         )
+    policy = ""
+    expansion_digest = ""
+    if document.synthesis:
+        expansion_digest = sha256(document.expanded.encode()).hexdigest()
+        policy = (
+            "<section><h2>Which decisions did the compiler make?</h2>"
+            "<p>Check the priorities and remaining ties. A preference selects among actions "
+            "that preserve every hard requirement. An example asks for a witness.</p>"
+            f"<pre>{escape(document.synthesis)}</pre>"
+            "<details><summary>Read the synthesized English rules</summary>"
+            f"<pre>{escape(document.expanded)}</pre>"
+            f"<small>Expansion SHA-256 · {expansion_digest}</small></details></section>"
+        )
     values = {
         "name": model.name,
         "heading": re.sub(r"(?<=[a-z])(?=[A-Z])", " ", model.name),
@@ -154,8 +168,10 @@ def write_review(path, model, source, result, comparisons=(), probe=None):
         "claims": "".join(claims) or "<p>No claims supplied.</p>",
         "signals": "".join(signals),
         "source": escape(source),
-        "source_open": "open" if derived else "",
-        "details_open": "" if derived else "open",
+        "source_open": "open" if derived or policy else "",
+        "details_open": "" if derived or policy else "open",
+        "policy": policy,
+        "expansion_digest": expansion_digest,
         "origin_note": (
             "<p>Review the timing, priority rules and missing cases. The compiler generates "
             "checks from its interpretation of these sentences. An independent requirement "

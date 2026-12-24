@@ -1,0 +1,13 @@
+This specification describes parcel routing.
+Its purpose is to select a delivery service by weight and customer preference.
+The system observes the weight in grams as a 32-bit unsigned number.
+The system observes whether express delivery is requested.
+The system reports the service, which can be pickup, ground, or express.
+The service is express only when the weight in grams is at most 2000.
+The service is ground only when the weight in grams is at most 30000.
+Show an example where express delivery is requested and the service is ground.
+Show an example where the service is pickup.
+Report the service as follows.
+When (the weight in grams is at most 2000) and express delivery is requested, report express.
+Otherwise, when (the weight in grams is greater than 30000), report pickup.
+Otherwise, report ground.

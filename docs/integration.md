@@ -13,6 +13,29 @@ Compile a document with `plainstep compile examples/buffer.english -o build`. Th
 
 Run `plainstep explain FILE` to see the mapping for your document.
 
+## Synthesized controllers
+
+The same backends handle explicit and synthesized rules. A choice is an output. A controlled value is state. A waiting counter used by the selected policy is also state and must survive between calls. The temporary decision variables used during synthesis are absent from the exported interface.
+
+```python
+from pathlib import Path
+from plainstep import compile_document
+from plainstep.runtime import Machine
+
+source = Path("examples/synthesis/arbiter.english").read_text()
+document = compile_document(source, include_certificate=True)
+print(document.synthesis)       # Search and proof summary
+print(document.expanded)        # Standalone deterministic English
+print(document.ties)            # Reachable cases with equally preferred choices
+machine = Machine(document.model)
+both = {"reader_is_waiting": True, "writer_is_waiting": True}
+assert [machine.step(both).outputs["grant"] for _ in range(4)] == [
+    "reading", "writing", "reading", "writing"
+]
+```
+
+The optional `document.certificate` contains replayable SMT-LIB text for a synthesized policy when requested. `compile_text` and `load` return the closed model directly. They perform the same synthesis checks. The model keeps claims tied to the original source locations. Recompiling a saved expansion assigns locations in that new file.
+
 ## JSON Lines for any programming or description language
 
 A producer can write one JSON object per line. Each trace begins at reset. The minimum record contains the exact current input map.

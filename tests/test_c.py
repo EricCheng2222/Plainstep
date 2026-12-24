@@ -218,9 +218,10 @@ def test_no_inputs_wide_output_and_no_outputs(tmp_path):
     assert compare_c(m, tmp_path / "Wide.c").status == "exhaustive"
 
 
-def test_compiled_dual_fetch_trace(tmp_path):
-    model = load("examples/dual_fetch.english")
-    with open("examples/dual_fetch.jsonl") as stream:
+@pytest.mark.parametrize("name", ["dual_fetch", "synthesis/dispatch", "synthesis/equal_share"])
+def test_compiled_trace(name, tmp_path):
+    model = load(f"examples/{name}.english")
+    with open(f"examples/{name}.jsonl") as stream:
         frames = list(replay(model, stream))
     rows = [
         " ".join(str(s.type.encode(frame.inputs[s.name])) for s in model.inputs) for frame in frames

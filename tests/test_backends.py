@@ -89,6 +89,14 @@ def test_all_bit_operations(tmp_path):
 
 
 @rtl
+@pytest.mark.parametrize("path", sorted(Path("examples/synthesis").glob("*.english")))
+def test_synthesized_verilog_matches_ir(path, tmp_path):
+    model = load(path)
+    rtl_file = emit(model, tmp_path, target="verilog")[0]
+    assert compare_verilog(model, rtl_file, clocked=bool(model.states)).status == "proved"
+
+
+@rtl
 @pytest.mark.parametrize("name", ["buffer", "crossing", "counter", "bits", "meter"])
 def test_verilog_proof(name, tmp_path):
     m = compile_text(BITS) if name == "bits" else load(f"examples/compact/{name}.pspec")
@@ -108,7 +116,9 @@ def test_published_rtl_examples(name, tmp_path):
         assert compare_verilog(model, published, clocked=True).status == "proved"
 
 
-@pytest.mark.parametrize("name", ["pipeline", "lanes", "dual_fetch"])
+@pytest.mark.parametrize(
+    "name", ["pipeline", "lanes", "dual_fetch", "synthesis/dispatch", "synthesis/equal_share"]
+)
 def test_example_trace_matches_interpreter_and_generated_python(name, tmp_path):
     model = load(f"examples/{name}.english")
     with open(f"examples/{name}.jsonl") as stream:
@@ -234,9 +244,10 @@ def test_bit_level_simulation(tmp_path):
 
 
 @sim
-def test_dual_fetch_clocked_verilog_against_expected_trace(tmp_path):
-    model = load("examples/dual_fetch.english")
-    with open("examples/dual_fetch.jsonl") as stream:
+@pytest.mark.parametrize("name", ["dual_fetch", "synthesis/dispatch", "synthesis/equal_share"])
+def test_clocked_verilog_against_expected_trace(name, tmp_path):
+    model = load(f"examples/{name}.english")
+    with open(f"examples/{name}.jsonl") as stream:
         frames = list(replay(model, stream))
 
     def bits(signals, values):
@@ -245,22 +256,19 @@ def test_dual_fetch_clocked_verilog_against_expected_trace(tmp_path):
     def bus(prefix, signals):
         return "{" + ", ".join(f"dut.{prefix}_{s.name}" for s in signals) + "}"
 
+    ports = ", ".join(f".i_{s.name}(v_{s.name})" for s in model.inputs)
+    bundle = "{" + ", ".join(f"v_{s.name}" for s in model.inputs) + "}"
     bench = [
         "module tb; reg clk, rst;",
-        "reg redirect, first_ready, second_ready; reg [1:0] capacity;",
-        "reg [29:0] target; reg [31:0] first_word, second_word;",
-        "ps_DualFetch dut(.clk(clk), .rst(rst), .i_redirect_is_active(redirect),",
-        ".i_target_address(target), .i_decode_capacity(capacity),",
-        ".i_first_port_is_ready(first_ready), .i_second_port_is_ready(second_ready),",
-        ".i_first_word(first_word), .i_second_word(second_word));",
+        *(f"reg [{s.type.width - 1}:0] v_{s.name};" for s in model.inputs),
+        f"ps_{model.name} dut(.clk(clk), .rst(rst), {ports});",
         "initial begin clk=0; rst=1; #1 clk=1; #1 clk=0; rst=0;",
     ]
     expected = []
     for frame in frames:
         inputs = bits(model.inputs, frame.inputs)
         bench += [
-            "{redirect, target, capacity, first_ready, second_ready, first_word, second_word}"
-            f" = {len(inputs)}'b{inputs};",
+            f"{bundle} = {len(inputs)}'b{inputs};",
             f'#1 $display("%b", {bus("o", model.outputs)});',
             f'#1 clk=1; #1 clk=0; $display("%b", {bus("s", model.states)});',
         ]

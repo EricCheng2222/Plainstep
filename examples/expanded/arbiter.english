@@ -1,0 +1,23 @@
+This specification describes a fair arbiter.
+Its purpose is to share a bus without starving either client.
+The system observes whether the reader is waiting.
+The system observes whether the writer is waiting.
+The system reports the grant, which can be idle, reading, or writing.
+The grant is reading only when the reader is waiting.
+The grant is writing only when the writer is waiting.
+Whenever the reader is waiting or the writer is waiting, the grant must not be idle.
+The reader is satisfied exactly when the reader is not waiting or the grant is reading.
+The writer is satisfied exactly when the writer is not waiting or the grant is writing.
+Whenever the reader is waiting, the reader must be satisfied within one step.
+Whenever the writer is waiting, the writer must be satisfied within one step.
+Show an example where the reader is waiting and the writer is waiting and the grant is writing.
+The system remembers the wait for the writer as a 1-bit unsigned number.
+Initially, the wait for the writer is 0.
+When the writer is satisfied, the wait for the writer becomes zero.
+Otherwise, when the writer is waiting, the wait for the writer becomes one.
+Otherwise, the wait for the writer stays the same.
+Report the grant as follows.
+When the reader is not waiting and the writer is not waiting, report idle.
+Otherwise, when the reader is not waiting, report writing.
+Otherwise, when the wait for the writer is 1 and the writer is waiting, report writing.
+Otherwise, report reading.

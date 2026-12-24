@@ -1,0 +1,66 @@
+This specification describes an accumulator CPU.
+The system observes the incoming instruction as an 8-bit unsigned number.
+The system observes whether the pipeline is stalled or running.
+The system remembers the program counter as an 8-bit unsigned number.
+Initially, the program counter is 0.
+The system remembers the decode instruction as an 8-bit unsigned number.
+Initially, the decode instruction is 0.
+The system remembers whether the decode stage is occupied or empty.
+Initially, the decode stage is empty.
+The system remembers the instruction as an 8-bit unsigned number.
+Initially, the instruction is 0.
+The system remembers whether the execute stage is occupied or empty.
+Initially, the execute stage is empty.
+The system remembers the accumulator as an 8-bit unsigned number.
+Initially, the accumulator is 0.
+The system reports the fetch address as an 8-bit unsigned number.
+The fetch address equals the program counter.
+The fetch address must equal the program counter.
+The system reports the result as an 8-bit unsigned number.
+The result equals the accumulator.
+The result must equal the accumulator.
+The first effect is enabled exactly when the pipeline is running and the execute stage is occupied and (the instruction is less than 255).
+The second effect is enabled exactly when the pipeline is running and the execute stage is occupied and (the instruction is 255 and the accumulator is not zero).
+The system reports whether the branch is taken.
+The branch is taken exactly when the second effect is enabled.
+It must be true that (the branch is taken) equals (the second effect is enabled).
+Whenever the second effect is enabled, the program counter must become 0.
+When the second effect is enabled, the program counter becomes 0.
+Otherwise, when the pipeline is stalled, the program counter stays the same.
+Otherwise, the program counter increases by one.
+Whenever the pipeline is stalled, the program counter must stay the same.
+Whenever the pipeline is running and the branch is not taken, the program counter must increase by one.
+Whenever the pipeline is stalled, the decode instruction must stay the same.
+Whenever the branch is taken, the decode instruction must become zero.
+Whenever the pipeline is running and the branch is not taken, the decode instruction must become the incoming instruction.
+When the pipeline is stalled, the decode instruction stays the same.
+Otherwise, when the branch is taken, the decode instruction becomes zero.
+Otherwise, the decode instruction becomes the incoming instruction.
+Whenever the pipeline is stalled, the decode stage must stay the same.
+Whenever the branch is taken, the decode stage must become empty.
+Whenever the pipeline is running and the branch is not taken, the decode stage must become occupied.
+When the pipeline is stalled, the decode stage stays the same.
+Otherwise, when the branch is taken, the decode stage becomes empty.
+Otherwise, the decode stage becomes occupied.
+Whenever the pipeline is stalled, the instruction must stay the same.
+Whenever the branch is taken, the instruction must become zero.
+Whenever the pipeline is running and the branch is not taken, the instruction must become the decode instruction.
+When the pipeline is stalled, the instruction stays the same.
+Otherwise, when the branch is taken, the instruction becomes zero.
+Otherwise, the instruction becomes the decode instruction.
+Whenever the pipeline is stalled, the execute stage must stay the same.
+Whenever the branch is taken, the execute stage must become empty.
+Whenever the pipeline is running and the branch is not taken and the decode stage is empty, the execute stage must become empty.
+Whenever the pipeline is running and the branch is not taken and the decode stage is occupied, the execute stage must become occupied.
+When the pipeline is stalled, the execute stage stays the same.
+Otherwise, when the branch is taken, the execute stage becomes empty.
+Otherwise, when the decode stage is empty, the execute stage becomes empty.
+Otherwise, the execute stage becomes occupied.
+Whenever the first effect is enabled, the accumulator must increase by the instruction.
+When the first effect is enabled, the accumulator increases by the instruction.
+Otherwise, the accumulator stays the same.
+Whenever the first effect is not enabled, the accumulator must stay the same.
+Show an example where the execute stage is occupied and the pipeline is running.
+Show an example where the branch is taken.
+Whenever the branch is taken, the accumulator must stay the same.
+Whenever the accumulator is zero, the branch must not be taken.

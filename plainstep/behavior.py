@@ -77,6 +77,10 @@ def expand_sentences(source: str) -> list[Sentence]:
     elif first.startswith("process each "):
         from .pipeline import lower_pipeline as lower
     else:
+        if any(s.lower().startswith(("treat ", "for each ")) for _, s in rows[start:]):
+            from .groups import expand_groups
+
+            return rows[:start] + expand_groups(rows[start:])
         return rows
     rules = Rules(rows[start:])
     lower(rules)
@@ -85,12 +89,20 @@ def expand_sentences(source: str) -> list[Sentence]:
 
 def expand(source: str) -> str:
     """A printable, re-compilable view of the elaborated English specification."""
-    return "".join(f"{sentence}.\n" for _, sentence in expand_sentences(source))
+    from .compiler import compile_document
+
+    text = compile_document(source).expanded
+    if text is None:
+        raise SpecError("expand requires an English specification")
+    return text
 
 
 def is_claim(sentence):
     text = sentence.lower()
     return (
-        text.startswith(("whenever ", "at all times, ", "show an example where ", "assume that "))
+        text.startswith(
+            ("whenever ", "at all times, ", "show an example where ", "assume that ", "require ")
+        )
         or " must " in text
+        or " only when " in text
     )

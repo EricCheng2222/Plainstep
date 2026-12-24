@@ -32,6 +32,8 @@ def test_expanded_english_recompiles_to_identical_logic(name, capsys):
     path = f"examples/{name}.english"
     assert main(["expand", path]) == 0
     text = capsys.readouterr().out
+    if name in ("accumulator", "dual_fetch"):
+        assert text == Path(f"examples/expanded/{name}.english").read_text()
     before, after = compile_text(Path(path).read_text()), compile_text(text)
     assert Verilog(before).source() == Verilog(after).source()
     assert [c.label for c in before.claims] == [c.label for c in after.claims]

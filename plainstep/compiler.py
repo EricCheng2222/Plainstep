@@ -1,6 +1,7 @@
 """Resolve names, reject cycles, infer fixed widths, and lower to a typed model."""
 
-from dataclasses import replace
+import re
+from dataclasses import dataclass, replace
 from difflib import get_close_matches
 from pathlib import Path
 
@@ -200,16 +201,45 @@ class Checker:
         )
 
 
-def compile_text(source: str) -> Model:
-    try:
-        import re
+@dataclass(frozen=True)
+class Compilation:
+    """The closed model plus optional English source and synthesis evidence."""
 
+    model: Model
+    expanded: str | None = None
+    synthesis: str | None = None
+    certificate: str | None = None
+    ties: int = 0
+
+    @classmethod
+    def from_sentences(cls, model, rows, **evidence):
+        return cls(model, "".join(f"{sentence}.\n" for _, sentence in rows), **evidence)
+
+
+def compile_document(source: str, *, include_certificate: bool = False) -> Compilation:
+    try:
+        from .behavior import expand_sentences
         from .english import English
 
-        parser = English if re.match(r"(?:\s|#[^\n]*)*this\b", source, re.I) else Parser
-        return Checker(parser(source).parse()).build()
+        if not re.match(r"(?:\s|#[^\n]*)*this\b", source, re.I):
+            return Compilation(Checker(Parser(source).parse()).build())
+        rows = expand_sentences(source)
+        if any(
+            s.lower().startswith(
+                ("the system chooses ", "the system decides whether ", "the system controls ")
+            )
+            for _, s in rows
+        ):
+            from .synthesis import synthesize
+
+            return synthesize(rows, include_certificate)
+        return Compilation.from_sentences(Checker(English(rows).parse()).build(), rows)
     except RecursionError:
         raise SpecError("expression or dependency chain is too deeply nested") from None
+
+
+def compile_text(source: str) -> Model:
+    return compile_document(source).model
 
 
 def load(path: str | Path) -> Model:

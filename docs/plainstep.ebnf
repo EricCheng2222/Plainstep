@@ -13,7 +13,8 @@
 document = title, [ purpose ], ( stream | pipeline | sentence, { sentence } ) ;
 title = "This specification describes", phrase, "." ;
 purpose = "Its purpose is", prose, "." ;
-sentence = declaration | definition | transition | claim ;
+sentence = declaration | definition | transition | claim | preference
+         | group | each | count_bound ;
 
 (* A stream or pipeline introduces its own vocabulary. Each expands into
    ordinary declarations, definitions, transitions, checks and covers. *)
@@ -49,7 +50,10 @@ effect = "add", expression, "to", quantity_name
 (* Introduce inputs, registered state and observable results. *)
 declaration = "The system observes", item, "."
             | "The system remembers", remembered_item, ".", initial
-            | "The system reports", item, "." ;
+            | "The system reports", item, "."
+            | "The system chooses", item, "."
+            | "The system decides whether", fact, "."
+            | "The system controls", remembered_item, ".", initial ;
 item = "whether", fact | quantity | enumeration ;
 remembered_item = "whether", property_fact | quantity | enumeration ;
 initial = "Initially,", state_subject, "is", initial_value, "." ;
@@ -67,11 +71,42 @@ noun = ? a phrase without the standalone word "is" ? ;
 subject = phrase ;
 property = phrase ;
 
+(* Groups introduce two to eight distinct subjects. Use a singular role
+   for one subject and its regular plural for every other count. *)
+group = "Treat", subject, { ",", subject }, [ "," ], "and", subject,
+        "as", roles, "." ;
+role = ? a previously introduced singular single-word role ? ;
+roles = ? a single word formed by appending s to a singular role ? ;
+each = "For each", role, ",", body ;
+body = ? one complete single-sentence declaration, definition, action,
+         claim or preference with at least one occurrence of "that <role>".
+         Substitute group members in order. No nesting or multi-sentence
+         blocks. The body includes its final period ? ;
+counted_role = role | roles ;
+count_bound = [ "Whenever", condition, "," ],
+              ( "At most", number, counted_role, "may be", property
+              | ( "At least" | "Exactly" ), number, counted_role, "must be", property ), "." ;
+
+(* An open contract has a choice or controlled state and at least one hard
+   check. Preferences depend on those decisions. Guards may use current
+   state and external inputs. Earlier preferences have higher priority. *)
+preference = [ "Whenever", condition, "," ], "Prefer that", desired, "."
+           | ( "Maximize" | "Minimize" ), expression, "." ;
+desired = condition | state_subject, ( "becomes", assigned_value | "stays the same" ) ;
+
 (* A new fact defined with "exactly when" is local. A reported fact
    is defined by its positive form. Every report has one definition. *)
 definition = fact, "exactly when", condition, "."
-           | reported_value, "equals", expression, "." ;
+           | reported_value, "equals", expression, "."
+           | report_table ;
 reported_value = ? the name of a declared numeric or choice output ? ;
+report_table = "Report", ( "whether", positive_fact | reported_value ), "as follows.",
+               ( "Always report", result, "."
+               | "When", condition, ", report", result, ".",
+                 { "Otherwise, when", condition, ", report", result, "." },
+                 "Otherwise, report", result, "." ) ;
+positive_fact = ? the positive form of a declared Boolean output ? ;
+result = "yes" | "no" | expression ;
 
 (* A single group writes exactly one remembered subject. Test the
    guards in order. Compute every group from the same old state. *)
@@ -94,10 +129,12 @@ claim = "Assume that", [ "if", condition, "," ], condition, "."
       | "Whenever", condition, ",", ( observation, [ deadline ] | change ), "."
       | observation, "."
       | change, "."
+      | condition, "only when", condition, "."
       | "It must be true that", condition, "."
       | "Show an example where", condition, "." ;
 
-observation = subject, "must", ( [ "not" ], "be able to", capability
+observation = "Require", condition
+            | subject, "must", ( [ "not" ], "be able to", capability
                                | [ "not" ], "be", property
                                | [ "not" ], "be", expression
                                | "be", qualifier, expression
@@ -123,7 +160,7 @@ comparison = sum, [ relation, sum ] ;
 relation = "is" | "is not" | "is", qualifier | "equals" | "differs from" ;
 sum = product, { ( "plus" | "minus" ), product } ;
 product = atom, { "times", atom } ;
-atom = bound_phrase | number | "(", expression, ")" ;
+atom = bound_phrase | number | "(", expression, ")" | "not (", condition, ")" ;
 
 (* Resolve a complete bound phrase before splitting it into operators.
    "the lamp is on" is one Boolean if declared as a fact. A fact of

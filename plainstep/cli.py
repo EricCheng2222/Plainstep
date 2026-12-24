@@ -7,7 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from .codegen import emit
-from .compiler import compile_text
+from .compiler import compile_document
 from .ir import SpecError
 from .runtime import replay
 
@@ -32,6 +32,10 @@ def arguments():
 
     command("check", "Parse, resolve and type-check a spec")
     command("expand", "Show the English rules generated from a behavior specification")
+    synth = command("synthesize", "Construct a controller and explain the policy and proof")
+    synth.add_argument(
+        "--smt2", type=Path, help="export the synthesis certificate as SMT-LIB queries"
+    )
     command("explain", "Read the compiled model back in English")
     probe = command("challenge", "Look for a different result allowed by the same local claims")
     probe.add_argument("--depth", type=positive, default=12, help="maximum proof and witness depth")
@@ -39,6 +43,12 @@ def arguments():
         "--timeout", type=positive, default=5000, help="milliseconds per solver query"
     )
     build = command("compile", "Emit C11, Python, Verilog-2005 and typed JSON IR")
+    for p in (synth, build):
+        p.add_argument(
+            "--no-ties",
+            action="store_true",
+            help="fail if equally preferred winning actions remain",
+        )
     build.add_argument("--target", choices=("all", "c", "python", "verilog", "json"), default="all")
     build.add_argument("-o", "--out", type=Path, default=Path("build"), help="output directory")
     run = command("run", "Replay JSON Lines from reset, checking any supplied observations")
@@ -122,13 +132,14 @@ def _trace(path, frames):
     path.write_text("".join(json.dumps(f.to_dict()) + "\n" for f in frames), encoding="utf-8")
 
 
-def _prove(args, m, source):
+def _prove(args, document, source):
     from .compare import compare_c, compare_python, compare_verilog
     from .proof import prove
     from .prove_c import prove_c
     from .prove_python import prove_python
     from .review import write_review
 
+    m = document.model
     if args.clocked and not args.verilog:
         raise SpecError("--clocked needs --verilog")
     sources = {
@@ -147,6 +158,8 @@ def _prove(args, m, source):
         p.parent.mkdir(parents=True, exist_ok=True)
     result = prove(m, args.depth, args.timeout, args.smt2)
     print(result.summary(m))
+    if document.synthesis:
+        print(document.synthesis)
     if m.assumptions:
         print("Under assumptions " + ", ".join(repr(c.label) for c in m.assumptions))
     if args.traces:
@@ -197,7 +210,7 @@ def _prove(args, m, source):
         probe = challenge(m, args.depth, args.timeout, proof=result)
         print(probe.describe(m))
     if args.report:
-        write_review(args.report, m, source, result, comparisons, probe)
+        write_review(args.report, document, source, result, comparisons, probe)
         print(f"Review written to {args.report}")
     failed = any(check.status not in ("proved", "exhaustive") for *_, check in comparisons)
     failed |= probe is not None and probe.status != "unique"
@@ -219,7 +232,9 @@ def main(argv=None):
     source = ""
     try:
         source = args.spec.read_text(encoding="utf-8")
-        model = compile_text(source)
+        export = args.command == "synthesize" and args.smt2 is not None
+        document = compile_document(source, include_certificate=export)
+        model = document.model
         if args.command == "check":
 
             def count(group, noun):
@@ -237,16 +252,31 @@ def main(argv=None):
                 )
             )
         elif args.command == "expand":
-            from .behavior import expand
-
-            if not model.phrases:
+            if document.expanded is None:
                 raise SpecError("expand requires an English specification")
-            print(expand(source), end="")
+            print(document.expanded, end="")
+        elif args.command == "synthesize":
+            if document.synthesis is None:
+                raise SpecError("synthesize requires a choice or controlled state")
+            if export:
+                if args.spec.resolve() == args.smt2.resolve():
+                    raise SpecError("choose separate paths for input and certificate")
+                args.smt2.parent.mkdir(parents=True, exist_ok=True)
+                args.smt2.write_text(document.certificate, encoding="utf-8")
+            print(document.synthesis)
+            if args.no_ties and document.ties:
+                return 1
+            print()
+            print(document.expanded, end="")
         elif args.command == "explain":
             from .reading import Reading
 
             print(Reading(model).text())
         elif args.command == "compile":
+            if document.ties:
+                print(document.synthesis, file=sys.stderr)
+                if args.no_ties:
+                    return 1
             for path in emit(model, args.out, target=args.target):
                 print(path)
         elif args.command == "run":
@@ -255,7 +285,7 @@ def main(argv=None):
             with Path(args.trace).open(encoding="utf-8") as stream:
                 return _run(model, stream)
         elif args.command == "prove":
-            return _prove(args, model, source)
+            return _prove(args, document, source)
         elif args.command in ("prove-python", "prove-c"):
             from .prove_c import prove_c
             from .prove_python import prove_python

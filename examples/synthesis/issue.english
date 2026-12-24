@@ -1,0 +1,15 @@
+This specification describes an issue controller.
+Its purpose is to issue as many ready instructions as fit in a two-wide pipeline.
+
+The system observes the ready count as a two-bit unsigned number.
+The system observes the space available as a two-bit unsigned number.
+The system observes whether a redirect is active.
+The system chooses the issue count as a two-bit unsigned number.
+
+The issue count must not exceed two.
+The issue count must not exceed the ready count.
+The issue count must not exceed the space available.
+Whenever a redirect is active, the issue count must equal zero.
+
+Maximize the issue count.
+Show an example where the issue count is two.

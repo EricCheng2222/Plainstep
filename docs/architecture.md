@@ -9,6 +9,8 @@ An architect reviewing a fetch unit needs to decide what happens when memory off
 
 These are separate examples. The fetch unit feeds up to two 32-bit instructions to an external decoder. The small CPU takes one eight-bit instruction per cycle. No two-wide execution unit is implied.
 
+Read the actual output of `expand` for [dual fetch](../examples/expanded/dual_fetch.english) and [the accumulator](../examples/expanded/accumulator.english). Both use deterministic expansion rules for their architectural operations. For an example that leaves a controller decision open, the [issue specification](../examples/synthesis/issue.english) gives constraints on throughput and redirects. The [synthesis pass](synthesis.md) derives [the issue policy](../examples/expanded/issue.english) from those constraints.
+
 ## Dual fetch
 
 ```

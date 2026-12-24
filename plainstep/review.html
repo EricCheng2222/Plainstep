@@ -43,6 +43,7 @@ footer{padding:15px 0 38px;color:var(--muted);font:.76rem/1.6 var(--mono);overfl
 <details @@source_open@@><summary>Read the original specification</summary><pre>@@source@@</pre></details>
 @@origin_note@@
 </section>
+@@policy@@
 @@challenge@@
 @@implementations@@
 <section>
@@ -79,6 +80,7 @@ document.getElementById('save').addEventListener('click',()=>{
     implementations:JSON.parse(document.getElementById('review').dataset.evidence),
     claims:boxes.map((box,i)=>({label:labels[i],origin:box.dataset.origin,reviewed:box.checked})),
     notes:document.getElementById('notes').value};
+  if ('@@expansion_digest@@') record.expansion_sha256='@@expansion_digest@@';
   const url=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));
   const link=document.createElement('a');
   link.href=url; link.download='@@name@@-review.json'; link.click();

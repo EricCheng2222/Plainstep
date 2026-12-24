@@ -15,8 +15,10 @@ cbmc = pytest.mark.skipif(
     not (shutil.which("cbmc") or shutil.which("cbmc", path=str(Path(sys.executable).parent))),
     reason="requires CBMC",
 )
-examples = sorted(Path("examples").glob("*.english")) + sorted(
-    Path("examples/compact").glob("*.pspec")
+examples = (
+    sorted(Path("examples").glob("*.english"))
+    + sorted(Path("examples/compact").glob("*.pspec"))
+    + sorted(Path("examples/synthesis").glob("*.english"))
 )
 
 

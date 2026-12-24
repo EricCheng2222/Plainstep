@@ -1,0 +1,17 @@
+This specification describes a parallel dispatcher.
+Its purpose is to share two execution slots among three workers without starving any worker.
+
+Treat the parser, the renderer, and the indexer as workers.
+For each worker, the system observes whether that worker is ready.
+For each worker, the system decides whether that worker is running.
+
+At most two workers may be running.
+For each worker, that worker is running only when that worker is ready.
+For each worker, that worker is satisfied exactly when that worker is running or that worker is not ready.
+For each worker, whenever that worker is ready, that worker must be satisfied within one step.
+
+Prefer that the parser is running.
+Prefer that the renderer is running.
+Prefer that the indexer is running.
+
+Show an example where the parser is running and the indexer is running.

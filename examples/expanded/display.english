@@ -1,0 +1,15 @@
+This specification describes a display controller.
+Its purpose is to dim the display for one step before switching it off after activity.
+The system observes whether the room is occupied.
+The system observes whether a key is pressed.
+The system remembers the display, which can be dark, dim, or bright.
+Initially, the display is dark.
+The system reports whether content is visible.
+Content is visible exactly when the display is not dark.
+Whenever the room is not occupied, the display must become dark.
+Whenever the room is occupied and a key is pressed, the display must become bright.
+Whenever the room is occupied and the display is bright, the display must not become dark.
+Show an example where the display is dim.
+When the display is bright and the room is occupied and a key is not pressed, the display becomes dim.
+Otherwise, when the room is occupied and a key is pressed, the display becomes bright.
+Otherwise, the display becomes dark.

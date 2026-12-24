@@ -1,0 +1,99 @@
+This specification describes a dual fetch.
+The system observes whether a redirect is active.
+The system observes the target address as a 30-bit unsigned number.
+The system observes the decode capacity, which can be blocked, single, or double.
+The system observes whether the first port is ready.
+The system observes whether the second port is ready.
+The system observes the first word as a 32-bit unsigned number.
+The system observes the second word as a 32-bit unsigned number.
+The system remembers the fetch pointer as a 30-bit unsigned number.
+Initially, the fetch pointer is 0.
+The system remembers the decode pointer as a 30-bit unsigned number.
+Initially, the decode pointer is 0.
+The system remembers the depth as a 2-bit unsigned number.
+Initially, the depth is 0.
+The system remembers the front word as a 32-bit unsigned number.
+Initially, the front word is 0.
+The system remembers the back word as a 32-bit unsigned number.
+Initially, the back word is 0.
+The system reports the first read address as a 30-bit unsigned number.
+The system reports the second read address as a 30-bit unsigned number.
+The system reports whether the first read is accepted.
+The system reports whether the second read is accepted.
+The system reports whether the first lane is valid.
+The system reports whether the second lane is valid.
+The system reports the first instruction address as a 30-bit unsigned number.
+The system reports the second instruction address as a 30-bit unsigned number.
+The system reports the first instruction as a 32-bit unsigned number.
+The system reports the second instruction as a 32-bit unsigned number.
+The first instruction address equals the decode pointer.
+The first instruction equals the front word.
+The first lane is valid exactly when a redirect is not active and the depth is greater than 0.
+The first lane is consumed exactly when the first lane is valid and (the decode capacity is single or the decode capacity is double).
+The second instruction address equals the decode pointer plus 1.
+The second instruction equals the back word.
+The second lane is valid exactly when a redirect is not active and the depth is greater than 1.
+The second lane is consumed exactly when the second lane is valid and (the decode capacity is double).
+The first position is retained exactly when (the decode capacity is blocked and the depth is greater than 0) or (the decode capacity is single and the depth is greater than 1).
+The second position is retained exactly when (the decode capacity is blocked and the depth is greater than 1).
+The first read address equals the fetch pointer.
+The first read is accepted exactly when a redirect is not active and the first port is ready and the second position is not retained.
+The second read address equals the fetch pointer plus 1.
+The second read is accepted exactly when the first read is accepted and the second port is ready and the first position is not retained.
+When a redirect is active, the fetch pointer becomes the target address.
+Otherwise, when the second read is accepted, the fetch pointer increases by 2.
+Otherwise, when the first read is accepted, the fetch pointer increases by 1.
+Otherwise, the fetch pointer stays the same.
+When a redirect is active, the decode pointer becomes the target address.
+Otherwise, when the second lane is consumed, the decode pointer increases by 2.
+Otherwise, when the first lane is consumed, the decode pointer increases by 1.
+Otherwise, the decode pointer stays the same.
+When a redirect is active, the depth becomes zero.
+Otherwise, when the first position is not retained and the second read is accepted, the depth becomes 2.
+Otherwise, when the first position is not retained and the first read is accepted, the depth becomes 1.
+Otherwise, when the first position is not retained, the depth becomes 0.
+Otherwise, when the first position is retained and the second position is not retained and the first read is accepted, the depth becomes 2.
+Otherwise, when the first position is retained and the second position is not retained, the depth becomes 1.
+Otherwise, the depth becomes 2.
+When a redirect is active, the front word becomes zero.
+Otherwise, when the decode capacity is blocked and the depth is greater than 0, the front word becomes the front word.
+Otherwise, when the decode capacity is single and the depth is greater than 1, the front word becomes the back word.
+Otherwise, when the first position is not retained and the first read is accepted, the front word becomes the first word.
+Otherwise, the front word becomes zero.
+When a redirect is active, the back word becomes zero.
+Otherwise, when the decode capacity is blocked and the depth is greater than 1, the back word becomes the back word.
+Otherwise, when the first position is retained and the second position is not retained and the first read is accepted, the back word becomes the first word.
+Otherwise, when the first position is not retained and the second read is accepted, the back word becomes the second word.
+Otherwise, the back word becomes zero.
+The distance is correct exactly when (the depth is 0 and the fetch pointer is the decode pointer) or (the depth is 1 and the fetch pointer is the decode pointer plus 1) or (the depth is 2 and the fetch pointer is the decode pointer plus 2).
+The padding is clear exactly when (the depth is greater than 0 or the front word is zero) and (the depth is greater than 1 or the back word is zero).
+At all times, the depth must not exceed 2.
+At all times, the distance must be correct.
+At all times, the padding must be clear.
+The first instruction address must equal the decode pointer.
+The first instruction must equal the front word.
+It must be true that (the first lane is valid) equals (the depth is at least 1 and a redirect is not active).
+The second instruction address must equal the decode pointer plus 1.
+The second instruction must equal the back word.
+It must be true that (the second lane is valid) equals (the depth is at least 2 and a redirect is not active).
+The first read address must equal the fetch pointer.
+It must be true that (the first read is accepted) equals (a redirect is not active and the first port is ready and ((the decode capacity is blocked and the depth is at most 1) or (the decode capacity is single and the depth is at most 2) or (the decode capacity is double and the depth is at most 2))).
+The second read address must equal the fetch pointer plus 1.
+It must be true that (the second read is accepted) equals (a redirect is not active and the first port is ready and the second port is ready and ((the decode capacity is blocked and the depth is at most 0) or (the decode capacity is single and the depth is at most 1) or (the decode capacity is double and the depth is at most 2))).
+Whenever the second read is accepted, the fetch pointer must increase by 2.
+Whenever the first read is accepted and the second read is not accepted, the fetch pointer must increase by 1.
+Whenever a redirect is not active and the first read is not accepted, the fetch pointer must stay the same.
+Whenever a redirect is active, the fetch pointer must become the target address.
+Whenever the second lane is consumed, the decode pointer must increase by 2.
+Whenever the first lane is consumed and the second lane is not consumed, the decode pointer must increase by 1.
+Whenever a redirect is not active and the first lane is not consumed, the decode pointer must stay the same.
+Whenever a redirect is active, the decode pointer must become the target address.
+Whenever a redirect is not active and the decode capacity is blocked and the depth is greater than 0, the front word must become the front word.
+Whenever a redirect is not active and the decode capacity is single and the depth is greater than 1, the front word must become the back word.
+Whenever the first position is not retained and the first read is accepted, the front word must become the first word.
+Whenever a redirect is not active and the decode capacity is blocked and the depth is greater than 1, the back word must become the back word.
+Whenever the first position is retained and the second position is not retained and the first read is accepted, the back word must become the first word.
+Whenever the first position is not retained and the second read is accepted, the back word must become the second word.
+Show an example where the second read is accepted.
+Show an example where the second lane is consumed.
+Show an example where the depth is 2 and a redirect is active.

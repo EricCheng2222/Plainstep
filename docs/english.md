@@ -1,6 +1,6 @@
 # Writing controlled English
 
-For an ordered stream or pipeline, start with the [architecture examples](architecture.md). For a general state machine, separate five questions. What can the environment choose? What does the system remember? What is observable now? What changes next? What must hold even if somebody implements the rules differently?
+For an ordered stream or pipeline, start with the [architecture examples](architecture.md). To leave decisions to the compiler, see [controller synthesis](synthesis.md). For a general state machine, separate five questions. What can the environment choose? What does the system remember? What is observable now? What changes next? What must hold even if somebody implements the rules differently?
 
 Plainstep binds **whole phrases** to typed symbols. The compiler recognizes a fixed sentence grammar and a vocabulary you introduce in the spec. It does no statistical interpretation. Every sentence except the title and optional purpose contributes behavior, an assumption, a claim or a request for an example.
 
@@ -17,7 +17,7 @@ Use words joined by spaces or hyphens for names. Repeat the same phrase includin
 
 ## Choose the level of detail
 
-After the title and optional purpose, choose an ordered stream, a pipeline or the explicit state rules in section 2. The compiler expands the first two forms into the same controlled English used in the rest of this guide. Run `plainstep expand FILE` to read those rules or save them as another compilable document. Run `plainstep explain FILE` for the typed model's interpretation. Both commands leave the source intact.
+After the title and optional purpose, choose an ordered stream, a pipeline or a collection of declarations and rules. In the last form, explicit definitions and decisions left to the compiler can coexist. Run `plainstep expand FILE` to see the complete deterministic rules or save them as another compilable document. Run `plainstep explain FILE` for the typed model's interpretation. Both commands leave the source intact.
 
 ### Ordered streams
 
@@ -44,6 +44,11 @@ Both forms accept additional requirements and example requests. The HTML review 
 | The system observes ... | The caller supplies this input on every step. |
 | The system remembers ... | This is state. Give its initial value immediately afterward. |
 | The system reports ... | This is an output. Define it exactly once. |
+| The system chooses ... | Leave the current output open for synthesis. |
+| The system decides whether ... | Leave a Boolean output open for synthesis. |
+| The system controls ... | Give the initial value immediately afterward. The solver chooses the next value. |
+
+An open decision cannot also have an explicit definition or update. A synthesis document needs at least one hard check. The same types apply to authored and synthesized behavior.
 
 There are three forms of value.
 
@@ -96,6 +101,7 @@ Conditions support the following operations.
 | Form | Meaning |
 | --- | --- |
 | A and B, A or B | Conjunction, inclusive disjunction |
+| not (A) | Negation of a complete condition |
 | A is B, A equals B, A is equal to B | Equality |
 | A is not B, A differs from B, A is not equal to B | Inequality |
 | A is less than B, A is greater than B | Strict comparison |
@@ -103,6 +109,17 @@ Conditions support the following operations.
 | A plus B, A minus B, A times B | Fixed-width arithmetic |
 
 Multiplication binds more tightly than addition and subtraction. Arithmetic binds more tightly than comparisons. Comparisons bind more tightly than conjunction or disjunction. Group mixed “and” and “or” with parentheses. For example, write “(the buffer is empty or the receiver is ready) and the sender is offering a word”. Split chained comparisons into two complete comparisons.
+
+For an ordered set of cases, introduce a declared output with `Report ... as follows.` The first matching condition wins. Include an unconditional last branch. An output with a single constant rule can use `Always report ...`. This form also appears in synthesized expansions.
+
+```
+Report the service as follows.
+When (the weight in grams is at most 2000) and express delivery is requested, report express.
+Otherwise, when (the weight in grams is greater than 30000), report pickup.
+Otherwise, report ground.
+```
+
+For a fact write `Report whether a light is on as follows.` and use `report yes` or `report no`. Numeric and enumeration outputs accept expressions of the declared type.
 
 ## 4. Specify the transition
 
@@ -134,6 +151,8 @@ These are independent sentence examples from different systems.
 - **Assume that** constrains only inputs. “Assume that if A, B” has the logical meaning “not A or B”. Assumptions also restrict implementation comparisons. Avoid excluding precisely the case you want to check.
 - **At all times,** introduces a state invariant, checked at reset and after each step. It may reference derived values only if they depend exclusively on state and constants.
 - **Whenever A,** requires an obligation each time A holds. A plain obligation without “Whenever” applies on every transition. “It must be true that A” checks any Boolean condition.
+- **Require A.** checks a Boolean condition. You can also write `Whenever A, require B.` or `Whenever A, require B within two steps.`
+- **A only when B.** requires B whenever A holds. For example, “An item is accepted only when an item is valid” still allows rejecting a valid item.
 - **Within N steps** ends a conditional obligation about observable values. A response at the triggering step or any of the following N steps suffices. N ranges from 1 to 65,535. Use “one step” or “two steps”. A response satisfies every currently pending trigger of that requirement.
 - **Show an example where** asks for a concrete reachable case. It does not assert that all executions contain that case.
 
@@ -152,9 +171,34 @@ These are independent sentence examples from different systems.
 
 “Must be” also accepts the numeric comparisons above. “Must become” and other next-state obligations cannot be combined with “within” or a state invariant. A deadline checks future observations. A next-state obligation compares the two sides of a single transition.
 
+## 6. Rank the safe alternatives
+
+```
+Whenever express delivery is requested, prefer that the service is express.
+Prefer that the service is ground.
+```
+
+Preferences apply in sentence order after accounting for all hard requirements and future safety. A condition on a preference can read current state and external inputs. It cannot depend on a decision taken on this step. The preferred expression must depend on a decision. `Prefer that the display becomes dark.` and `Prefer that the display stays the same.` refer to the next display state. `Maximize the issue count.` and `Minimize the cost.` rank unsigned quantities on this step.
+
+If all preferences tie, the first differing decision in declaration order settles it. False, smaller numbers and earlier named alternatives come first. `plainstep synthesize FILE` prints an example of any remaining tie. Use `--no-ties` with `synthesize` or `compile` to require an explicit resolution.
+
+## 7. State a rule once for a group
+
+```
+Treat the parser, the renderer, and the indexer as workers.
+For each worker, the system observes whether that worker is ready.
+For each worker, the system decides whether that worker is running.
+For each worker, that worker is running only when that worker is ready.
+At most two workers may be running.
+```
+
+`Treat` introduces two to eight distinct subjects and a single-word role with a regular plural ending in `s`. Use `that worker` inside a `For each worker,` sentence. The expansion substitutes each named subject in list order. This order matters for preferences. A group body must be a single complete sentence. Nested groups and multi-sentence blocks are excluded.
+
+`At most N workers may be running.` sets a ceiling. `At least N workers must be running.` sets a floor. `Exactly N workers must be running.` sets both. A count from zero through the group size is allowed. Use the singular for one. A guard such as `Whenever all workers are ready, exactly two workers must be running.` can limit a rule to an explicitly defined condition. In that sentence “all workers are ready” is a named fact with a definition in the [equal-share example](../examples/synthesis/equal_share.english).
+
 ## Sentence patterns
 
-The [full EBNF grammar](plainstep.ebnf) gives the sentence forms, expression precedence, and vocabulary rules. The [English parser](../plainstep/english.py) implements these forms directly.
+The [full EBNF grammar](plainstep.ebnf) gives the sentence forms, expression precedence and vocabulary rules. The [English parser](../plainstep/english.py) handles deterministic rules, the [group expander](../plainstep/groups.py) instantiates named subjects and the [contract parser](../plainstep/contract.py) binds decisions and priorities.
 
 Angle brackets denote vocabulary or expressions. Square brackets mark an optional part. An asterisk means zero or more repetitions. The enclosing punctuation is part of the sentence.
 
@@ -163,7 +207,8 @@ document     = This specification describes <name>.
                [Its purpose is <prose>.]
                <sentence>*
 
-declaration  = The system <observes | remembers | reports> <item>.
+declaration  = The system <observes | remembers | reports | chooses | controls> <item>.
+             | The system decides whether <fact>.
 item         = whether <fact> [or <opposite>]
              | <noun> as <a | an> <width>-bit unsigned number
              | <noun>, which can be <choice list>
@@ -181,8 +226,13 @@ claim        = Assume that <condition>.
              | At all times, <obligation>.
              | Whenever <condition>, <obligation> [within <N> <step | steps>].
              | <obligation>.
+             | <condition> only when <condition>.
+             | Require <condition>.
              | It must be true that <condition>.
              | Show an example where <condition>.
+
+preference   = [Whenever <condition>,] prefer that <condition or next-state preference>.
+             | <Maximize | Minimize> <unsigned expression>.
 ```
 
 Run `plainstep explain FILE` after editing. Compare the normalized conditions and next values with the story you had in mind before reading the proof result.
