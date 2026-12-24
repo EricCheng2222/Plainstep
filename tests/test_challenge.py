@@ -55,8 +55,6 @@ def test_derived_guards_are_recomputed_for_alternatives():
 
 
 def test_unsupported_scope_and_refuted_spec():
-    with pytest.raises(SpecError, match="single-step"):
-        challenge(load("examples/crossing.english"))
     assert challenge(load("examples/overflow.english")).status == "unknown"
     spec = compile_text("""
     spec Alias.
@@ -67,3 +65,50 @@ def test_unsupported_scope_and_refuted_spec():
     """)
     with pytest.raises(SpecError, match="independent of outputs"):
         challenge(spec)
+
+
+def test_decision_scope_ignores_generated_monitor_state(tmp_path, capsys):
+    source = Path("examples/synthesis/arbiter.english")
+    cmd = ["challenge", str(source)]
+    assert main(cmd) == 0
+    out = capsys.readouterr().out
+    assert "UNIQUE" in out and "grant=reading" in out and "grant=writing" in out
+    assert "wait_for_the_writer" not in out
+    assert main([*cmd, "--requirements-only"]) == 1
+    assert "GAP" in capsys.readouterr().out
+    unranked = tmp_path / "unranked.english"
+    unranked.write_text(source.read_text().replace("Prefer that the grant is reading.", ""))
+    report = tmp_path / "report.html"
+    assert main(["prove", str(unranked), "--challenge", "--report", str(report)]) == 1
+    assert "Equally preferred" in report.read_text()
+
+
+def test_deadline_gap_reaches_a_winning_successor():
+    gap = challenge(load("examples/crossing.english"))
+    assert gap.status == "gap" and gap.continuing
+    assert gap.following["phase"] != gap.trace[-1].next["phase"]
+
+
+def test_locally_possible_but_losing_move_does_not_count():
+    source = """
+    spec Locked.
+    state ready is boolean initially true.
+    update ready to true.
+    require "responsive" when true then ready within 1 step.
+    require "cannot recover" when not ready then not next ready.
+    """
+    assert challenge(compile_text(source)).status == "unique"
+    gap = challenge(compile_text(source.split('require "cannot recover"')[0]))
+    assert gap.status == "gap" and gap.following == {"ready": False}
+
+
+def test_temporal_challenge_respects_game_budget():
+    source = """
+    spec Large.
+    input turn is boolean.
+    output count is unsigned 10.
+    emit count as 0.
+    require "zero" when turn then count is 0 within 1 step.
+    """
+    result = challenge(compile_text(source))
+    assert result.status == "unknown" and "joint actions" in result.message

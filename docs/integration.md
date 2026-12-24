@@ -140,6 +140,8 @@ The default check proves combinational equality for every legal state and input.
 
 The supported subset excludes latches, hidden registers, memories, asynchronous resets, black boxes, unknown bits in checked connections and unsupported cell kinds. Delay behavior, non-synthesizable testbench code and four-state simulation are outside the proof. The compiler uses native `yosys` if available and otherwise `yowasp-yosys`.
 
+Add `--xz` to run a separate unknown-mask proof. Use `compile --verified --target verilog` for both modules and direct induction on the RTL. For an integrated design with multiple clocks, run [`check-cdc` with explicit port domains](verification.md#hardware-boundaries).
+
 ## Typed JSON for a new backend
 
 `build/OneWordBuffer.json` is the export format `plainstep/1`. Reject other versions before interpretation. Lists preserve declaration or dependency order. Source locations consist of one-based line and column numbers.

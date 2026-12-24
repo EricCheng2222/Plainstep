@@ -226,13 +226,15 @@ def checked(solver):
     return status
 
 
-def observations(contract: Contract, tests: list[Feature]) -> list[Observation]:
+def observations(
+    contract: Contract, tests: list[Feature], *, timeout_ms=TIMEOUT
+) -> list[Observation]:
     """Obtain one witness per realizable observation, including correlated predicates."""
     m = contract.model
     inputs = signals(m.inputs, "input_")
     env = environment(m, signals(m.states, "state_"), inputs)
     solver = z3.Solver()
-    solver.set(timeout=TIMEOUT)
+    solver.set(timeout=timeout_ms)
     solver.add(*domain(m.inputs, inputs), *(term(c.test, env) for c in m.assumptions))
     terms = [term(feature.expr, env) for feature in tests]
     result = []

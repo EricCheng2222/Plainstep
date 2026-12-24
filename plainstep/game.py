@@ -30,6 +30,7 @@ class Selection:
     move: Move
     alternatives: int
     tied_with: Action | None
+    other_winner: Action | None
 
 
 @dataclass
@@ -209,7 +210,8 @@ def solve(contract: Contract, observations: list[Observation]) -> Strategy:
                 ),
                 None,
             )
-            selections.append(Selection(state, obs, chosen, len(eligible) - 1, alternative))
+            other = next((move.action for move in eligible if move is not chosen), None)
+            selections.append(Selection(state, obs, chosen, len(eligible) - 1, alternative, other))
             if chosen.successor not in seen:
                 seen.add(chosen.successor)
                 states.append(chosen.successor)

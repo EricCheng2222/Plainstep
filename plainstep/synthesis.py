@@ -43,6 +43,32 @@ def _describe(contract, inputs, strategy, ties):
     return "\n".join(summary)
 
 
+def _alternative(contract, strategy, *, tied):
+    """Reach a decision from reset using only the chosen policy as a prefix."""
+    parent = {strategy.states[0]: None}
+    for row in strategy.selections:
+        other = row.tied_with if tied else row.other_winner
+        if other is not None:
+            path = [row]
+            while (previous := parent[path[-1].state]) is not None:
+                path.append(previous)
+            lines = [
+                f"Step {i}. Inputs {entry.observation.inputs}"
+                for i, entry in enumerate(reversed(path))
+            ]
+            lines.append(
+                f"Selected {show_action(contract, row.move.action)}. "
+                f"Alternative {show_action(contract, other)}."
+            )
+            lines.append(
+                "Both actions allow a controller to satisfy every future deadline "
+                "and safety requirement for every legal input sequence."
+            )
+            return "\n".join(lines)
+        parent.setdefault(row.move.successor, row)
+    return None
+
+
 def synthesize(rows, capture=False):
     contract = parse_contract(rows)
     tests = features(contract)
@@ -62,4 +88,6 @@ def synthesize(rows, capture=False):
         synthesis=_describe(contract, inputs, strategy, ties),
         certificate=certificate.script(),
         ties=len(ties),
+        hard_alternative=_alternative(contract, strategy, tied=False),
+        tied_alternative=_alternative(contract, strategy, tied=True),
     )

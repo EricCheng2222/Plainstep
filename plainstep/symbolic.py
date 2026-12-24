@@ -81,10 +81,13 @@ def term(expr, env, following=None):
     return _OPS[expr.op](*args)
 
 
-def environment(model, state, inputs):
+def environment(model, state, inputs, *, observed=None):
     env = {s.name: literal(s.type, s.initial) for s in model.constants} | state | inputs
     for eq in model.equations:
-        env[eq.name] = term(eq.expr, env)
+        if observed is not None and eq.name in observed:
+            env[eq.name] = observed[eq.name]
+        else:
+            env[eq.name] = term(eq.expr, env)
     return env
 
 
@@ -113,17 +116,25 @@ class SymbolicStep:
     goals: dict
 
 
-def unroll(model, index, reset=False):
-    """One total step with explicit links to the next frame's state."""
+def unroll(model, index, reset=False, *, implementation=None):
+    """One step. An implementation can supply real output and next-state expressions."""
     inputs = signals(model.inputs, f"i{index}_")
     state = signals(model.states, f"s{index}_")
     later = signals(model.states, f"s{index + 1}_")
     due = timers(model, index)
     future = timers(model, index + 1)
-    env = environment(model, state, inputs)
-    following = {eq.name: term(eq.expr, env) for eq in model.updates}
     constraints = domain(model.inputs, inputs) + domain(model.states, state)
-    constraints += [term(c.test, env) for c in model.assumptions]
+    # Assumptions always describe the reference input domain. A faulty output
+    # must never be able to exclude its own counterexample.
+    reference = environment(model, state, inputs)
+    constraints += [term(c.test, reference) for c in model.assumptions]
+    if implementation is None:
+        env = reference
+        following = {eq.name: term(eq.expr, env) for eq in model.updates}
+    else:
+        observed, following, relation = implementation(index, state, inputs)
+        env = environment(model, state, inputs, observed=observed)
+        constraints.extend(relation)
     constraints += [later[key] == value for key, value in following.items()]
     if reset:
         constraints += [state[s.name] == literal(s.type, s.initial) for s in model.states]

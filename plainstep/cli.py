@@ -37,7 +37,12 @@ def arguments():
         "--smt2", type=Path, help="export the synthesis certificate as SMT-LIB queries"
     )
     command("explain", "Read the compiled model back in English")
-    probe = command("challenge", "Look for a different result allowed by the same local claims")
+    probe = command("challenge", "Look for another result allowed by the written requirements")
+    probe.add_argument(
+        "--requirements-only",
+        action="store_true",
+        help="for a synthesized controller, flag choices resolved only by preferences",
+    )
     probe.add_argument("--depth", type=positive, default=12, help="maximum proof and witness depth")
     probe.add_argument(
         "--timeout", type=positive, default=5000, help="milliseconds per solver query"
@@ -51,6 +56,20 @@ def arguments():
         )
     build.add_argument("--target", choices=("all", "c", "python", "verilog", "json"), default="all")
     build.add_argument("-o", "--out", type=Path, default=Path("build"), help="output directory")
+    build.add_argument(
+        "--verified",
+        action="store_true",
+        help="require safety, all witnesses and selected implementation proofs before emission",
+    )
+    build.add_argument(
+        "--challenge", action="store_true", help="also gate a verified build on uniqueness"
+    )
+    build.add_argument(
+        "--depth", type=positive, help="verified build induction and witness depth (12)"
+    )
+    build.add_argument(
+        "--timeout", type=positive, help="verified build milliseconds per query (30000)"
+    )
     run = command("run", "Replay JSON Lines from reset, checking any supplied observations")
     run.add_argument("trace", nargs="?", default="-", help="JSONL file or - for stdin")
     proof = command("prove", "Search for failures and examples, and prove safety by induction")
@@ -64,9 +83,7 @@ def arguments():
         "--strict", action="store_true", help="also fail if any cover or trigger lacks a witness"
     )
     proof.add_argument("--smt2", type=Path, help="write replayable SMT-LIB proof queries")
-    proof.add_argument(
-        "--challenge", action="store_true", help="also require a unique local outcome"
-    )
+    proof.add_argument("--challenge", action="store_true", help="also require a unique outcome")
     proof.add_argument("--report", type=Path, help="write an offline HTML review")
     proof.add_argument("--traces", type=Path, help="directory for replayable JSONL evidence")
     proof.add_argument(
@@ -125,6 +142,36 @@ def arguments():
         help="check the registered module, including synchronous reset",
     )
     rtl.add_argument("--timeout", type=positive, default=5000, help="milliseconds per solver query")
+    rtl.add_argument("--smt2", type=Path, help="save the Verilog proof queries for replay")
+    for p in (proof, rtl):
+        p.add_argument("--xz", action="store_true", help="also prove RTL unknown-mask behavior")
+        p.add_argument(
+            "--unknown-input",
+            action="append",
+            default=[],
+            metavar="i_PORT",
+            help="with --xz, require known, correct results even if this input has unknown bits",
+        )
+    cdc = commands.add_parser("check-cdc", help="Check declared clock crossings in integrated RTL")
+    cdc.add_argument("adapter", type=Path, help="self-contained Verilog design")
+    cdc.add_argument("--top", required=True, help="top module name")
+    cdc.add_argument(
+        "--domain",
+        action="append",
+        required=True,
+        metavar="CLK=PORT,PORT",
+        help="declare a clock and the ports driven or sampled in this domain (repeatable)",
+    )
+    cdc.add_argument(
+        "--level", action="append", default=[], help="single-bit level allowed to cross domains"
+    )
+    cdc.add_argument(
+        "--async",
+        dest="asynchronous",
+        action="append",
+        default=[],
+        help="asynchronous single-bit level input requiring synchronization",
+    )
     return parser
 
 
@@ -142,6 +189,8 @@ def _prove(args, document, source):
     m = document.model
     if args.clocked and not args.verilog:
         raise SpecError("--clocked needs --verilog")
+    if (args.xz or args.unknown_input) and not args.verilog:
+        raise SpecError("--xz and --unknown-input need --verilog")
     sources = {
         p
         for p in (args.spec, args.python, args.c, args.verilog, args.formal_python, args.formal_c)
@@ -198,16 +247,18 @@ def _prove(args, document, source):
         elif language == "C source":
             check = prove_c(m, path, args.timeout)
         else:
-            check = compare_verilog(m, path, args.timeout, args.clocked)
+            check = compare_verilog(
+                m, path, args.timeout, args.clocked, xz=args.xz, unknown_inputs=args.unknown_input
+            )
         if digest != sha256(path.read_bytes()).hexdigest():
             raise SpecError(f"{path} changed during verification")
         print(language, check.status.upper(), check.detail)
         comparisons.append((language, path.name, digest, check))
     probe = None
     if args.challenge:
-        from .challenge import challenge
+        from .challenge import challenge_document
 
-        probe = challenge(m, args.depth, args.timeout, proof=result)
+        probe = challenge_document(document, args.depth, args.timeout, proof=result)
         print(probe.describe(m))
     if args.report:
         write_review(args.report, document, source, result, comparisons, probe)
@@ -231,8 +282,16 @@ def main(argv=None):
     args = arguments().parse_args(argv)
     source = ""
     try:
+        if args.command == "check-cdc":
+            from .cdc import check_cdc
+
+            result = check_cdc(args.adapter, args.top, args.domain, args.level, args.asynchronous)
+            print(result.describe())
+            return int(bool(result.issues))
         source = args.spec.read_text(encoding="utf-8")
-        export = args.command == "synthesize" and args.smt2 is not None
+        export = (args.command == "synthesize" and args.smt2 is not None) or (
+            args.command == "compile" and args.verified
+        )
         document = compile_document(source, include_certificate=export)
         model = document.model
         if args.command == "check":
@@ -277,6 +336,21 @@ def main(argv=None):
                 print(document.synthesis, file=sys.stderr)
                 if args.no_ties:
                     return 1
+            if args.verified:
+                from .verified import verified_build
+
+                return verified_build(
+                    document,
+                    source,
+                    args.spec,
+                    args.out,
+                    args.target,
+                    depth=args.depth or 12,
+                    timeout_ms=args.timeout or 30000,
+                    challenge=args.challenge,
+                )
+            if args.challenge or args.depth or args.timeout:
+                raise SpecError("compile --challenge, --depth and --timeout require --verified")
             for path in emit(model, args.out, target=args.target):
                 print(path)
         elif args.command == "run":
@@ -300,9 +374,11 @@ def main(argv=None):
             print(result.status.upper(), result.detail)
             return int(result.status != "proved")
         elif args.command == "challenge":
-            from .challenge import challenge
+            from .challenge import challenge_document
 
-            result = challenge(model, args.depth, args.timeout)
+            result = challenge_document(
+                document, args.depth, args.timeout, requirements_only=args.requirements_only
+            )
             print(result.describe(model))
             return int(result.status != "unique")
         else:
@@ -313,12 +389,25 @@ def main(argv=None):
             elif args.command == "compare-c":
                 result = compare_c(model, args.adapter, args.limit, args.cc)
             else:
-                result = compare_verilog(model, args.adapter, args.timeout, args.clocked)
+                if args.smt2:
+                    if args.smt2.resolve() in {args.spec.resolve(), args.adapter.resolve()}:
+                        raise SpecError("choose separate paths for inputs and proof artifacts")
+                    args.smt2.parent.mkdir(parents=True, exist_ok=True)
+                result = compare_verilog(
+                    model,
+                    args.adapter,
+                    args.timeout,
+                    args.clocked,
+                    xz=args.xz,
+                    unknown_inputs=args.unknown_input,
+                    export=args.smt2,
+                )
             print(result.status.upper(), result.detail)
             return int(result.status not in ("proved", "exhaustive"))
         return 0
     except SpecError as err:
-        print(err.diagnostic(str(args.spec), source), file=sys.stderr)
+        path = args.adapter if args.command == "check-cdc" else args.spec
+        print(err.diagnostic(str(path), source), file=sys.stderr)
     except (OSError, UnicodeError) as err:
         print(f"plainstep: {err}", file=sys.stderr)
     return 2

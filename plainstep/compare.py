@@ -8,7 +8,6 @@ import math
 import runpy
 import shutil
 import subprocess
-import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,10 +16,10 @@ import z3
 
 from .c_runner import comparison_source
 from .cgen import C
-from .codegen import ports
-from .ir import BOOL, SpecError
+from .ir import SpecError
+from .rtl import bind, lower, validate_netlist
 from .runtime import evaluate, transition, validate
-from .symbolic import literal, read, unroll
+from .symbolic import all_of, any_of, literal, read, timers, unroll
 
 
 @dataclass
@@ -189,168 +188,214 @@ def compare_c(model, path, limit=1_000_000, cc="cc"):
         return _c_records(model, output)
 
 
-# Restrict the proof to combinational cells with total two-valued semantics.
-_CELLS = set(
-    """
-$not $pos $neg $and $or $xor $xnor $reduce_and $reduce_or $reduce_xor $reduce_xnor
-$reduce_bool $shl $shr $sshl $sshr $shift $lt $le $eq $ne $ge $gt $add $sub $mul
-$logic_not $logic_and $logic_or $mux $slice $concat $scopeinfo
-""".split()
-)
+class _Queries:
+    """Save each obligation as a standalone, replayable SMT-LIB query."""
+
+    def __init__(self, timeout_ms, export):
+        self.timeout_ms = timeout_ms
+        self.export = export
+        self.scripts = []
+
+    def check(self, label, constraints, *, feasible=False):
+        solver = z3.Solver()
+        solver.set(timeout=self.timeout_ms)
+        solver.add(*constraints)
+        status = solver.check()
+        if self.export:
+            self.scripts.append(f"; {label} — expected {status}\n" + solver.to_smt2())
+        if status == z3.unknown:
+            return Comparison("unknown", f"{label}: {solver.reason_unknown()}")
+        if feasible and status == z3.unsat:
+            return Comparison("inconsistent", f"{label}: no legal assignment")
+        if not feasible and status == z3.sat:
+            return solver.model()
+        return None
+
+    def save(self):
+        if self.export:
+            Path(self.export).write_text("\n(reset)\n".join(self.scripts), encoding="utf-8")
 
 
-def _validate_netlist(model, module, clocked):
-    want = {name: (direction, t.width) for direction, name, t in ports(model)}
+def _true(sol, expr):
+    return z3.is_true(sol.eval(expr, model_completion=True))
+
+
+def _agreement(model, binding, clocked, queries, unknown_inputs):
+    values = binding.values
+    xz = bool(binding.masks)
+    label = "X/Z" if xz else "Binary"
+    constraints = binding.constraints.copy()
+
+    def differs(port, expected):
+        diff = values[port] != expected
+        return z3.Or(z3.Not(binding.known(port)), diff) if xz else diff
+
     if clocked:
-        want.update(clk=("input", 1), rst=("input", 1))
-        for s in model.states:
-            del want["n_" + s.name]
-            want["s_" + s.name] = ("output", s.type.width)
-    actual = {n: (p["direction"], len(p["bits"])) for n, p in module["ports"].items()}
-    if actual != want:
-        raise SpecError(f"wrong step interface. Expected {want}, got {actual}")
-    if module.get("memories") or module.get("attributes", {}).get("blackbox"):
-        raise SpecError("memories and black boxes are outside the supported interface")
-    nets = [port["bits"] for port in module["ports"].values()]
-    registers = []
-    if clocked:
-        clock = module["ports"]["clk"]["bits"]
-        exposed = [b for s in model.states for b in module["ports"]["s_" + s.name]["bits"]]
-    for cell in module["cells"].values():
-        if clocked and cell["type"] == "$dff":
-            if (
-                cell["connections"]["CLK"] != clock
-                or int(cell["parameters"]["CLK_POLARITY"], 2) != 1
-            ):
-                raise SpecError("all registers must use the rising edge of clk directly")
-            registers.extend(cell["connections"]["Q"])
-        elif cell["type"] not in _CELLS:
-            raise SpecError(f"unsupported or sequential RTL cell {cell['type']!r} in step module")
-        nets.extend(cell["connections"].values())
-    if any(bit in ("x", "z") for net in nets for bit in net):
-        raise SpecError("RTL step module contains an undefined X or Z bit")
-    if clocked and (len(set(exposed)) != len(exposed) or set(exposed) != set(registers)):
-        raise SpecError("state ports must expose every register bit exactly once")
-
-
-def _yosys(model, path, name, clocked):
-    yosys = (
-        shutil.which("yosys")
-        or shutil.which("yowasp-yosys")
-        or shutil.which("yowasp-yosys", path=str(Path(sys.executable).parent))
-    )
-    if not yosys:
-        raise SpecError("install Yosys or the 'rtl' extra to check Verilog")
-    script = (
-        f"read_verilog -noautowire design.v; hierarchy -check -top {name}; "
-        "proc -noopt; flatten; check -assert; write_json raw.json; "
-        "write_smt2 model.smt2"
-    )
-    with tempfile.TemporaryDirectory() as directory:
-        folder = Path(directory)
-        shutil.copyfile(path, folder / "design.v")
-        try:
-            p = subprocess.run(
-                [yosys, "-q", "-p", script],
-                cwd=directory,
-                text=True,
-                capture_output=True,
-                timeout=120,
-                check=False,
+        # Neither type bounds nor environmental assumptions restrict reset.
+        reset = constraints + [values["rst"]]
+        case = reset.copy()
+        if xz:
+            # Explicitly witness a fully unknown startup, as well as allowing
+            # *every* partial mask in the universal reset proof below.
+            for key, mask in binding.masks.items():
+                if key.startswith(("s_", "i_")):
+                    case.append(mask if z3.is_bool(mask) else mask == -1)
+        error = queries.check(f"{label} reset feasible", case, feasible=True)
+        if error:
+            return error
+        errors = {s.name: differs("n_" + s.name, literal(s.type, s.initial)) for s in model.states}
+        answer = queries.check(f"{label} reset mismatch", reset + [any_of(*errors.values())])
+        if isinstance(answer, Comparison):
+            return answer
+        if answer is not None:
+            wrong = [key for key, test in errors.items() if _true(answer, test)]
+            return Comparison(
+                "different", f"{label} synchronous reset disagrees for " + ", ".join(wrong)
             )
-        except subprocess.TimeoutExpired:
-            raise SpecError("Yosys timed out after 120 seconds") from None
-        if p.returncode:
-            raise SpecError(
-                "Yosys could not lower the step module. " + (p.stderr or p.stdout).strip()
-            )
-        modules = json.loads((folder / "raw.json").read_text())["modules"]
-        if name not in modules:
-            raise SpecError(f"missing top module {name}")
-        _validate_netlist(model, modules[name], clocked)
-        return (folder / "model.smt2").read_text()
+        constraints.append(z3.Not(values["rst"]))
 
+    spec = unroll(model, 0)
+    constraints.extend(spec.constraints)
+    for prefix, group in (("i_", spec.inputs), ("s_", spec.state)):
+        for key, expr in group.items():
+            port = prefix + key
+            constraints.append(values[port] == expr)
+            if xz and port not in unknown_inputs:
+                constraints.append(binding.known(port))
+    error = queries.check(f"{label} legal step feasible", constraints, feasible=True)
+    if error:
+        return error
 
-def _bind(model, smt, name, clocked):
-    # Yosys exposes one function per port on an uninterpreted module state.
-    # For sequential circuits connect state outputs on consecutive rising edges.
-    smt += f"\n(declare-const dut |{name}_s|)\n"
-    interface = ports(model)
-    if clocked:
-        smt += f"(declare-const successor |{name}_s|)\n(assert (|{name}_t| dut successor))\n"
-        interface.append(("input", "rst", BOOL))
-    bindings, decls = {}, {}
-    for _, port, typ in interface:
-        var = f"rtl_{port}"
-        raw = z3.Bool(var) if typ.width == 1 else z3.BitVec(var, typ.width)
-        decls[var] = raw
-        following = clocked and port.startswith("n_")
-        signal = "s_" + port[2:] if following else port
-        phase = "successor" if following else "dut"
-        smt += f"(assert (= {var} (|{name}_n {signal}| {phase})))\n"
-        bindings[port] = (
-            z3.If(raw, z3.BitVecVal(1, 1), z3.BitVecVal(0, 1))
-            if (typ.width == 1 and typ != BOOL)
-            else raw
+    for prefix, group, title in (
+        ("o_", spec.outputs, "outputs"),
+        ("n_", spec.following, "next state"),
+    ):
+        if not group:
+            continue
+        differences = {prefix + k: differs(prefix + k, expr) for k, expr in group.items()}
+        solution = queries.check(
+            f"{label} {title} mismatch", constraints + [any_of(*differences.values())]
         )
-    try:
-        constraints = z3.parse_smt2_string(smt, decls=decls)
-    except z3.Z3Exception as err:
-        raise SpecError(f"unsupported Yosys SMT output: {err}") from err
-    return bindings, constraints
+        if isinstance(solution, Comparison):
+            return solution
+        if solution is None:
+            continue
+        state = {s.name: read(solution, spec.state[s.name], s.type) for s in model.states}
+        inputs = {s.name: read(solution, spec.inputs[s.name], s.type) for s in model.inputs}
+        env, following = transition(model, state, inputs)
+        wrong = []
+        for key, test in differences.items():
+            if _true(solution, test):
+                expected = (env if key.startswith("o_") else following)[key[2:]]
+                observed = solution.eval(values[key], model_completion=True)
+                if xz and not _true(solution, binding.known(key)):
+                    observed = f"unknown (X/Z mask {solution.eval(binding.masks[key])})"
+                wrong.append(f"{key} expected {expected}, RTL encoded {observed}")
+        masks = ""
+        if xz and unknown_inputs:
+            masked = {n: str(solution.eval(binding.masks[n])) for n in sorted(unknown_inputs)}
+            masks = f", X/Z masks {masked}"
+        return Comparison(
+            "different", f"state {state}, inputs {inputs}{masks}, " + ", ".join(wrong)
+        )
+    return None
 
 
-def compare_verilog(model, path, timeout_ms=5000, clocked=False):
-    """Prove equality of the step ports and, optionally, synchronous reset."""
+def _rtl_induction(model, smt, name, clocked, k, queries):
+    """Run the requirements against the RTL relation without assuming equivalence."""
+    if k < 1 or not model.checks:
+        raise SpecError("RTL induction needs safety claims and a positive induction order")
+
+    def transition_at(index, state, inputs):
+        bound = bind(model, smt, name, clocked, index=index)
+        values = bound.values
+        relation = bound.constraints.copy()
+        if clocked:
+            relation.append(z3.Not(values["rst"]))
+        for prefix, group in (("s_", state), ("i_", inputs)):
+            relation.extend(values[prefix + key] == expr for key, expr in group.items())
+        outputs = {s.name: values["o_" + s.name] for s in model.outputs}
+        following = {s.name: values["n_" + s.name] for s in model.states}
+        return outputs, following, relation
+
+    frames = [unroll(model, i, implementation=transition_at) for i in range(k + 1)]
+    prefix = [constraint for f in frames[:k] for constraint in f.constraints]
+    safe = all_of(*(f.safe for f in frames[:k]))
+    base = prefix + [h == 0 for h in timers(model, 0).values()]
+    if clocked:
+        # The first state comes from a real RTL reset edge. There is no IR
+        # update equation or assumed IR initial register value in this base.
+        reset = bind(model, smt, name, True, index=k + 1)
+        base.extend(reset.constraints)
+        base.append(reset.values["rst"])
+        base.extend(reset.values["n_" + key] == v for key, v in frames[0].state.items())
+    else:
+        base.extend(frames[0].state[s.name] == literal(s.type, s.initial) for s in model.states)
+    induction = prefix + [safe, *frames[k].constraints]
+    for label, context, goal in (("base", base, safe), ("induction", induction, frames[k].safe)):
+        error = queries.check(f"RTL {label} feasible", context, feasible=True)
+        if error:
+            return error
+        failure = queries.check(f"RTL {label} violation", context + [z3.Not(goal)])
+        if isinstance(failure, Comparison):
+            return failure
+        if failure is not None:
+            if label == "base":
+                return Comparison("different", "RTL violates a requirement from reset")
+            return Comparison("unknown", f"direct RTL {k}-induction did not close")
+    return None
+
+
+def compare_verilog(
+    model,
+    path,
+    timeout_ms=5000,
+    clocked=False,
+    *,
+    xz=False,
+    unknown_inputs=(),
+    wrapper=False,
+    export=None,
+    induction=None,
+):
+    """Prove equality of all ports, optionally including reset and unknown masks."""
     if clocked and not model.states:
         raise SpecError("--clocked needs a spec with state")
-    name = f"ps_{model.name}" + ("" if clocked else "_step")
-    bindings, constraints = _bind(model, _yosys(model, path, name, clocked), name, clocked)
-    spec = unroll(model, 0)
-    solver = z3.Solver()
-    solver.set(timeout=timeout_ms)
-    solver.add(constraints)
-    if clocked:
-        # Reset must work even from invalid enum encodings and with arbitrary inputs.
-        reset_errors = {
-            s.name: bindings["n_" + s.name] != literal(s.type, s.initial) for s in model.states
-        }
-        reset = solver.check(bindings["rst"], z3.Or(*reset_errors.values()))
-        if reset == z3.unknown:
-            return Comparison("unknown", solver.reason_unknown())
-        if reset == z3.sat:
-            sol = solver.model()
-            wrong = [k for k, test in reset_errors.items() if z3.is_true(sol.eval(test))]
-            return Comparison("different", "synchronous reset disagrees for " + ", ".join(wrong))
-        solver.add(z3.Not(bindings["rst"]))
-    solver.add(*spec.constraints)
-    differences = {}
-    for prefix, values in (("i_", spec.inputs), ("s_", spec.state)):
-        for key, expr in values.items():
-            solver.add(bindings[prefix + key] == expr)
-    for prefix, values in (("o_", spec.outputs), ("n_", spec.following)):
-        for key, expr in values.items():
-            differences[prefix + key] = bindings[prefix + key] != expr
-    feasible = solver.check()
-    if feasible == z3.unsat:
-        return Comparison("inconsistent", "no legal input for the combined model")
-    if feasible == z3.unknown:
-        return Comparison("unknown", solver.reason_unknown())
-    solver.add(z3.Or(*differences.values()))
-    status = solver.check()
-    if status == z3.unsat:
-        scope = "synchronous reset and step ports" if clocked else "step ports"
-        return Comparison("proved", f"{scope} agree for all legal states and inputs")
-    if status == z3.unknown:
-        return Comparison("unknown", solver.reason_unknown())
-    solution = solver.model()
-    state = {s.name: read(solution, spec.state[s.name], s.type) for s in model.states}
-    inputs = {s.name: read(solution, spec.inputs[s.name], s.type) for s in model.inputs}
-    env, following = transition(model, state, inputs)
-    wrong = []
-    for key, test in differences.items():
-        if z3.is_true(solution.eval(test, model_completion=True)):
-            expected = (env if key.startswith("o_") else following)[key[2:]]
-            observed = solution.eval(bindings[key], model_completion=True)
-            wrong.append(f"{key} expected {expected}, RTL encoded {observed}")
-    return Comparison("different", f"state {state}, inputs {inputs}, " + ", ".join(wrong))
+    if wrapper and model.states and not clocked:
+        raise SpecError("a stateful wrapper needs --clocked")
+    if timeout_ms < 1:
+        raise SpecError("timeout must be positive")
+    unknown_inputs = set(unknown_inputs)
+    invalid = unknown_inputs - {"i_" + s.name for s in model.inputs}
+    if invalid:
+        raise SpecError("unknown data input: " + ", ".join(sorted(invalid)))
+    if unknown_inputs and not xz:
+        raise SpecError("--unknown-input needs --xz")
+    name = f"ps_{model.name}" + ("" if clocked or wrapper else "_step")
+    netlist = lower(path, name, formal=True, clocked=clocked, xz=xz)
+    validate_netlist(model, netlist.module, clocked)
+    queries = _Queries(timeout_ms, export)
+    for masked in [False, True] if xz else [False]:
+        smt = netlist.xprop if masked else netlist.smt
+        binding = bind(model, smt, name, clocked, xz=masked)
+        result = _agreement(model, binding, clocked, queries, unknown_inputs)
+        if result:
+            queries.save()
+            return result
+    if induction is not None:
+        result = _rtl_induction(model, netlist.smt, name, clocked, induction, queries)
+        if result:
+            queries.save()
+            return result
+    queries.save()
+    scope = "synchronous reset, outputs and next state" if clocked else "step ports"
+    detail = f"{scope} agree for all legal states and inputs"
+    if xz:
+        detail += ". X/Z mask proof: known results on normal steps"
+        if unknown_inputs:
+            detail += " even with arbitrary masks on " + ", ".join(sorted(unknown_inputs))
+        if clocked:
+            detail += ", reset establishes known state despite unknown state and data inputs"
+    if induction is not None:
+        detail += f". Direct RTL {induction}-induction proved {len(model.checks)} safety checks"
+    return Comparison("proved", detail)

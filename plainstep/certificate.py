@@ -143,6 +143,23 @@ class Certificate:
         earlier, tie = _rank(contract, m, f, other)
         better = z3.And(wins, earlier)
         alternative = z3.And(wins, tie)
+        distinct = any_of(
+            *(
+                other.inputs[d.port.name] != (f.following if d.state else f.outputs)[d.name]
+                for d in contract.decisions
+            )
+        )
+        hard_alternative = z3.And(wins, distinct)
+
+        def check_example(action, condition):
+            if action is None:
+                return z3.Not(condition)
+            matches = [
+                other.inputs[d.port.name] == literal(d.port.type, v)
+                for d, v in zip(contract.decisions, action, strict=True)
+            ]
+            return z3.Implies(all_of(*matches), condition)
+
         cases = defaultdict(list)
         reachable = set(strategy.states)
         columns = [term(test.expr, env) for test in tests]
@@ -160,15 +177,9 @@ class Certificate:
             following = _relation(m, f.following, future, row.move.successor, stored)
             # A unique case must admit no tie. For an ambiguous case also check
             # the specific alternative shown to the reviewer.
-            if row.tied_with is None:
-                ties_ok = z3.Not(alternative)
-            else:
-                same = [
-                    other.inputs[d.port.name] == literal(d.port.type, v)
-                    for d, v in zip(contract.decisions, row.tied_with, strict=True)
-                ]
-                ties_ok = z3.Implies(all_of(*same), alternative)
-            cases[row.state].append(z3.And(*conditions, *actions, following, ties_ok))
+            ties_ok = check_example(row.tied_with, alternative)
+            hard_ok = check_example(row.other_winner, hard_alternative)
+            cases[row.state].append(z3.And(*conditions, *actions, following, ties_ok, hard_ok))
 
         for state in strategy.states:
             solver.push()
@@ -205,6 +216,8 @@ class Certificate:
                     detail += f", a better alternative is {show_action(contract, witness)}"
                 elif z3.is_true(solution.eval(alternative, model_completion=True)):
                     detail += ", an equally preferred alternative went unreported"
+                elif z3.is_true(solution.eval(hard_alternative, model_completion=True)):
+                    detail += ", an alternative satisfying the hard requirements went unreported"
                 raise SpecError(
                     f"synthesis certificate failed at state {show_state(contract, state)}, "
                     f"inputs {inputs}, {detail}"

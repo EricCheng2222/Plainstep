@@ -210,6 +210,9 @@ class Compilation:
     synthesis: str | None = None
     certificate: str | None = None
     ties: int = 0
+    # Retain decision-level evidence before hidden deadline state is introduced.
+    hard_alternative: str | None = None
+    tied_alternative: str | None = None
 
     @classmethod
     def from_sentences(cls, model, rows, **evidence):

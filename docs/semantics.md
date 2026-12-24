@@ -85,15 +85,15 @@ The verifier separately searches from reset for an example of every “Show an e
 
 ## Could the same claims permit a different result?
 
-`plainstep challenge FILE` first proves safety. It then replaces reported outputs and next-state assignments with arbitrary values of the correct types. It keeps the same inputs and current state. It recomputes local facts, guards and consequences using the alternative outputs. All safety obligations must hold for both transitions. Covers are requests for examples and cannot constrain the alternatives.
+`plainstep challenge FILE` first proves safety. For an explicit model without deadlines it replaces reported outputs and next-state assignments with arbitrary values of the correct types. It keeps the same inputs and current state. It recomputes local facts, guards and consequences using the alternative outputs. All safety obligations must hold for both transitions. Covers are requests for examples and cannot constrain the alternatives.
 
 - **UNIQUE** means no alternative exists even when starting from an arbitrary typed state where the original transition satisfies the checks. This implies uniqueness on reachable transitions. Reset values, inputs, state representation and the meanings of local definitions remain fixed.
 - **GAP** supplies a reachable prefix and a second result allowed by the claims on the final step. It demonstrates local freedom. That alternative might violate some later obligation. Deliberate freedom may be appropriate, for example for unused data bits.
 - **UNKNOWN** means the safety proof was incomplete or failed, a query timed out, or an arbitrary candidate could not be reached within the bound.
 
-Use `prove --challenge` to include this result in a review and require uniqueness for success. This optional check supports single-step claims with output-independent assumptions and state invariants. It excludes delayed responses. An incorrect but completely specified policy can still be unique. Review the intended policy separately.
+Use `prove --challenge` to include this result in a review and require uniqueness for success. Explicit models need output-independent assumptions and state invariants. When deadlines are present, the checker reopens outputs and updates as finite choices and solves the safety game, retaining all deadline ages. It reports a gap only when an alternative has a winning continuation. A budget limit yields `UNKNOWN`. An incorrect but completely specified policy can still be unique.
 
-For synthesized models, `challenge` asks about the closed model's hard local claims alone. `synthesize --no-ties` asks whether multiple winning decisions remain equally preferred in reachable cases after applying the original priorities and bounded deadlines. The two checks answer different questions.
+For a synthesized document the command examines the authored decisions, before the compiler introduces memory. It checks for ties after priorities and reports an example when the hard requirements alone admit another winning decision. Use [`challenge --requirements-only`](verification.md#challenge-the-specification) to fail on that weaker form of ambiguity.
 
 ## Source equivalence
 

@@ -1,10 +1,11 @@
-"""Ask whether local claims determine each observable transition uniquely."""
+"""Challenge a decision contract or an implementation's observable behavior."""
 
-from dataclasses import dataclass, field
+import math
+from dataclasses import dataclass, field, replace
 
 import z3
 
-from .ir import SpecError
+from .ir import Expr, Signal, SpecError
 from .proof import prove
 from .reading import Reading
 from .runtime import Frame, Machine
@@ -18,6 +19,7 @@ class Challenge:
     trace: list[Frame] = field(default_factory=list)
     outputs: dict = field(default_factory=dict)
     following: dict = field(default_factory=dict)
+    continuing: bool = False
 
     def describe(self, model):
         lines = [self.status.upper() + " — " + self.message]
@@ -40,13 +42,19 @@ class Challenge:
                             f"The {kind} {reading.noun(key)} could be {reading.value(value)} "
                             f"instead of {reading.value(original[key])}."
                         )
-            lines.append("This alternative passes the local claims. Future steps were not checked.")
+            if self.continuing:
+                lines.append(
+                    "A controller can continue from this alternative and satisfy all deadlines "
+                    "and safety checks for every legal future input sequence."
+                )
+            else:
+                lines.append(
+                    "This alternative passes the local claims. Future steps were not checked."
+                )
         return "\n".join(lines)
 
 
 def _check_scope(model):
-    if model.monitors:
-        raise SpecError("challenge supports only single-step requirements and state invariants")
     # The alternative may replace all reported values. Keep the input domain and
     # state invariants independent of that replacement, including aliases via lets.
     depends = {s.name for s in model.outputs}
@@ -96,6 +104,8 @@ def challenge(model, depth=12, timeout_ms=5000, *, proof=None):
         proof = prove(model, depth, timeout_ms)
     if proof.status != "proved":
         return Challenge("unknown", "First establish safety. " + proof.summary(model))
+    if model.monitors:
+        return _temporal(model, timeout_ms)
     solver = z3.Solver()
     solver.set(timeout=timeout_ms)
     arbitrary = unroll(model, 0)
@@ -134,3 +144,109 @@ def challenge(model, depth=12, timeout_ms=5000, *, proof=None):
     return Challenge(
         "unknown", f"No reachable gap in {depth} steps. Uniqueness was not established."
     )
+
+
+def _temporal(model, timeout_ms):
+    """Reopen all outputs and state updates, retaining the original deadline monitors.
+
+    Use *raw* input observations so that a reachable prefix replays on the
+    closed implementation, even if its decisions inspect additional inputs.
+    """
+    from .contract import MAX_ACTIONS, Contract, Decision, Feature, observations
+    from .game import solve
+
+    count = math.prod(s.type.size for s in model.outputs + model.states)
+    if count > MAX_ACTIONS:
+        return Challenge(
+            "unknown", f"Temporal challenge needs {count} joint actions. Limit is {MAX_ACTIONS}."
+        )
+    # Internal names cannot collide with author identifiers, including compact source.
+    decisions = [
+        Decision(s.name, Signal(f"alt.{s.name}", s.type, s.at), state)
+        for state, group in ((False, model.outputs), (True, model.states))
+        for s in group
+    ]
+    ports = {d.name: d.port for d in decisions}
+
+    def free(eq):
+        if eq.name not in ports:
+            return eq
+        port = ports[eq.name]
+        return replace(eq, expr=Expr("ref", eq.at, value=port.name, type=port.type))
+
+    open_model = replace(
+        model,
+        inputs=(*model.inputs, *ports.values()),
+        equations=tuple(map(free, model.equations)),
+        updates=tuple(map(free, model.updates)),
+    )
+    contract = Contract(open_model, [], decisions, [], model.inputs)
+    tests = [Feature(s.name, Expr("ref", s.at, value=s.name, type=s.type)) for s in model.inputs]
+    try:
+        inputs = observations(contract, tests, timeout_ms=timeout_ms)
+        strategy = solve(contract, inputs)
+    except SpecError as err:
+        if str(err).startswith("INCONCLUSIVE"):
+            return Challenge("unknown", str(err))
+        raise
+    if not strategy.states:
+        return Challenge("unknown", "The game and the closed proof disagree about reset.")
+    parent = {strategy.states[0]: None}
+    for row in strategy.selections:
+        if row.other_winner is None:
+            parent.setdefault(row.move.successor, row)
+            continue
+        path = [row]
+        while (prev := parent[path[-1].state]) is not None:
+            path.append(prev)
+        machine = Machine(model)
+        trace = [machine.step(entry.observation.inputs) for entry in reversed(path)]
+        last = trace[-1]
+        # Every earlier move on this path was forced, so the prefix must
+        # reach this same state on the original controller.
+        if tuple(last.state[s.name] for s in model.states) != row.state[: len(model.states)]:
+            return Challenge("unknown", "The alternative prefix failed to replay.")
+        actual = tuple((last.next if d.state else last.outputs)[d.name] for d in decisions)
+        alternative = row.other_winner if actual == row.move.action else row.move.action
+        outputs, following = {}, {}
+        for d, value in zip(decisions, alternative, strict=True):
+            (following if d.state else outputs)[d.name] = value
+        return Challenge(
+            "gap",
+            f"Two transitions preserve future safety at step {last.step}.",
+            trace,
+            outputs,
+            following,
+            continuing=True,
+        )
+    return Challenge(
+        "unique", "The checks and deadlines force every reachable output and next state."
+    )
+
+
+def challenge_document(document, depth=12, timeout_ms=5000, *, proof=None, requirements_only=False):
+    """Preserve the boundary between an author's choices and synthesized memory."""
+    if document.synthesis is None:
+        return challenge(document.model, depth, timeout_ms, proof=proof)
+    if proof is None:
+        proof = prove(document.model, depth, timeout_ms)
+    if proof.status != "proved":
+        return Challenge("unknown", "First establish safety. " + proof.summary(document.model))
+    if document.tied_alternative:
+        return Challenge(
+            "gap",
+            "Equally preferred decisions remain. Declaration order breaks the tie.\n"
+            + document.tied_alternative,
+        )
+    if document.hard_alternative:
+        if requirements_only:
+            return Challenge(
+                "gap",
+                "The hard requirements allow more than one decision.\n" + document.hard_alternative,
+            )
+        return Challenge(
+            "unique",
+            "The written preferences resolve all remaining choices. "
+            "The hard requirements alone allow another decision.\n" + document.hard_alternative,
+        )
+    return Challenge("unique", "The hard requirements force all reachable controller decisions.")
