@@ -94,11 +94,13 @@ plainstep expand examples/dual_fetch.english > build/dual_fetch.expanded.english
 plainstep run examples/dual_fetch.english examples/dual_fetch.jsonl
 plainstep prove examples/dual_fetch.english --strict --challenge \
   --formal-python build/DualFetch.py --formal-c build/DualFetch.c \
+  --formal-systemc build/DualFetch.hpp \
   --verilog examples/verilog/DualFetch.v --clocked --report build/DualFetch.html
 
 plainstep compile examples/accumulator.english -o build
 plainstep prove examples/accumulator.english --strict --challenge \
   --formal-python build/AccumulatorCpu.py --formal-c build/AccumulatorCpu.c \
+  --formal-systemc build/AccumulatorCpu.hpp \
   --verilog examples/verilog/AccumulatorCpu.v --clocked --report build/AccumulatorCpu.html
 
 pytest -q tests/test_dual_fetch.py tests/test_pipeline.py

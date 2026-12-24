@@ -101,7 +101,7 @@ def test_cli_python_queries(tmp_path):
 
 def test_infeasible_inputs_cannot_pass(tmp_path):
     m = compile_text('spec F. output y is boolean. emit y as true. assume "none" that false.')
-    py, _, _, _, c, _ = emit(m, tmp_path, target="all")
+    py, _, _, _, c, *_ = emit(m, tmp_path, target="all")
     assert prove_python(m, py).status == "inconsistent"
     assert prove_c(m, c).status == "inconsistent"
 
@@ -192,7 +192,7 @@ def test_c_header_and_proof_directive_rejected(tmp_path):
 @cbmc
 def test_combined_report(tmp_path):
     path = "examples/counter.english"
-    py, _, _, _, c, _ = emit(load(path), tmp_path, target="all")
+    py, _, _, _, c, *_ = emit(load(path), tmp_path, target="all")
     report = tmp_path / "review.html"
     harness = tmp_path / "obligations.c"
     assert main(["prove-c", path, str(c), "--harness", str(harness)]) == 0

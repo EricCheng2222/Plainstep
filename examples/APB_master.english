@@ -1,0 +1,89 @@
+This specification describes an APB master.
+Its purpose is to carry one request at a time to an APB peripheral and accept the next request on the completion edge.
+
+# Hold a valid request until the master accepts it.
+The system observes whether a request is valid.
+The system observes whether the request is a write or a read.
+The system observes the requested address as a 32-bit unsigned number.
+The system observes the requested data as a 32-bit unsigned number.
+The system reports whether the master is ready.
+The system reports whether a response is valid.
+The system reports whether the response is an error.
+The system reports the read result as a 32-bit unsigned number.
+
+# APB3 bus. All addresses refer to bytes.
+The system reports whether PSEL.
+The system reports whether PENABLE.
+The system reports whether PWRITE.
+The system reports PADDR as a 32-bit unsigned number.
+The system reports PWDATA as a 32-bit unsigned number.
+The system observes whether PREADY.
+The system observes whether PSLVERR.
+The system observes PRDATA as a 32-bit unsigned number.
+
+The system remembers the phase, which can be idle, setup, or access.
+Initially, the phase is idle.
+The system remembers the address as a 32-bit unsigned number.
+Initially, the address is zero.
+The system remembers the data as a 32-bit unsigned number.
+Initially, the data is zero.
+The system remembers whether the operation is a write or a read.
+Initially, the operation is a read.
+
+PSEL exactly when the phase is not idle.
+PENABLE exactly when the phase is access.
+PWRITE exactly when the operation is a write.
+PADDR equals the address.
+PWDATA equals the data.
+
+A response is valid exactly when PENABLE and PREADY.
+The response is an error exactly when a response is valid and PSLVERR.
+The master is ready exactly when the phase is idle or a response is valid.
+A request is accepted exactly when a request is valid and the master is ready.
+A read succeeds exactly when a response is valid and not (PSLVERR) and the operation is a read.
+Report the read result as follows.
+When a read succeeds, report PRDATA.
+Otherwise, report zero.
+
+# A completed access may lead directly to another setup.
+When a request is accepted, the phase becomes setup.
+Otherwise, when the phase is setup, the phase becomes access.
+Otherwise, when a response is valid, the phase becomes idle.
+Otherwise, the phase stays the same.
+
+When a request is accepted, the address becomes the requested address.
+Otherwise, the address stays the same.
+When a request is accepted, the data becomes the requested data.
+Otherwise, the data stays the same.
+When a request is accepted and the request is a write, the operation becomes a write.
+Otherwise, when a request is accepted, the operation becomes a read.
+Otherwise, the operation stays the same.
+
+# Check the bus, handshakes and payload independently.
+Require PSEL is (the phase is not idle).
+Require PENABLE is (the phase is access).
+Require PWRITE is (the operation is a write).
+PADDR must equal the address.
+PWDATA must equal the data.
+Require (a response is valid) is (PSEL and PENABLE and PREADY).
+Require (the response is an error) is (PSEL and PENABLE and PREADY and PSLVERR).
+Require (the master is ready) is ((the phase is idle) or ((the phase is access) and PREADY)).
+Whenever a read succeeds, the read result must equal PRDATA.
+Whenever not (a read succeeds), the read result must equal zero.
+
+Whenever a request is accepted, the phase must become setup.
+Whenever a request is accepted, the address must become the requested address.
+Whenever a request is accepted, the data must become the requested data.
+Whenever a request is accepted and the request is a write, the operation must become a write.
+Whenever a request is accepted and the request is a read, the operation must become a read.
+Whenever the phase is setup, the phase must become access.
+Whenever PENABLE and not (PREADY), the phase must stay the same.
+Whenever the master is ready and a request is not valid, the phase must become idle.
+Whenever not (a request is accepted), the address must stay the same.
+Whenever not (a request is accepted), the data must stay the same.
+Whenever not (a request is accepted), the operation must stay the same.
+
+Show an example where PENABLE and not (PREADY) and PWRITE.
+Show an example where a response is valid and a request is accepted.
+Show an example where a read succeeds and PRDATA is not zero.
+Show an example where the response is an error.

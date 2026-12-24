@@ -64,7 +64,7 @@ code { font: .92em "SFMono-Regular", Menlo, Consolas, monospace; }
 .cover { padding: 0; flex-direction: row; align-items: center; }
 .cover div { width: 47%; padding-left: 5.5cqw; }
 .cover h1 { font-size: 8.25cqw; letter-spacing: -.066em; }
-.cover p { margin-top: 2cqw; font-size: 3.16cqw; line-height: 1.14; letter-spacing: -.04em; max-width: 37cqw; }
+.cover p { margin-top: 2cqw; font-size: 3.16cqw; line-height: 1.14; letter-spacing: -.04em; max-width: 37cqw; text-wrap: balance; }
 .cover img { width: 53%; height: 56.25cqw; object-fit: cover; }
 .cover .repo { position: absolute; bottom: 4cqw; font-size: 1.6cqw; letter-spacing: 0; }
 .question blockquote { margin: auto 0; font-size: 5.18cqw; letter-spacing: -.044em; line-height: 1.13; max-width: 86cqw; }
@@ -118,8 +118,8 @@ thead th { color: var(--muted); font-weight: 500; font-size: 1.62cqw; }
 .conflict strong, .fault strong { color: var(--highlight); }
 .conflict p + p { margin-top: 2cqw; }
 .finding { font-size: 2.13cqw; margin-top: 3cqw; }
-.targets { margin-top: 3cqw; }
-.targets td { padding-block: 1.7cqw; }
+.targets { margin-top: 3.1cqw; }
+.targets td, .targets th { padding-block: 1.36cqw; }
 .targets th:first-child { width: 14%; }
 .targets th:nth-child(2) { width: 27%; }
 .targets tbody th { color: var(--highlight); font-size: 2.4cqw; }
@@ -137,6 +137,13 @@ thead th { color: var(--muted); font-weight: 500; font-size: 1.62cqw; }
 }
 .hardware .example code, .hardware p code { color: inherit; }
 .hardware + footer { font-size: 1.38cqw; }
+.apb-trace { margin-top: 2.1cqw; }
+.apb-trace td, .apb-trace th { padding-block: .93cqw; }
+.dv-steps { margin: 2.6cqw 0 0; grid-template-columns: 18% auto; }
+.dv-steps > * { padding: 1.32cqw 0; }
+.run-pair { margin-top: 1.2cqw; overflow-wrap: anywhere; }
+.run-pair code { color: var(--accent); }
+.run-pair span { white-space: nowrap; }
 #commands {
   margin: 3cqw 0 2.4cqw;
   font-size: 1.84cqw;
@@ -256,13 +263,16 @@ dialog ol button[aria-current] { font-weight: 650; color: var(--green); }
   .timeline, .schedules { font-size: clamp(12px, 3.05vw, 18px); }
   .timeline th:first-child { width: 21%; }
   .timeline td, .schedules td { padding-inline: 0; }
+  .apb-trace { font-size: clamp(11px, 3.05vw, 18px); }
+  .apb-trace th:first-child { width: 20%; }
+  .run-pair { margin: 0; font-size: .98em; }
   .live #demo .interaction { font-size: 1em; margin: 0; }
   .requests { margin: .9em 0; gap: .5em; }
   .requests button { font-size: .88em; min-height: 44px; padding: .6em .82em; }
   #outcome { font-size: .92em; }
   .targets, .targets tbody, .targets tr, .targets td, .targets tbody th { display: block; width: auto; font-size: 1em; }
   .targets thead { display: none; }
-  .targets td, .targets tbody th { padding: .3em 0; border: none; }
+  .targets td, .targets tbody th { padding: .14em 0; border: none; }
   .targets tbody th { font-weight: bold; font-size: 1.2em; }
   .targets tr { border-top: 1px solid var(--rule); padding: .6em 0; }
   #commands { max-width: 100%; font-size: .86em; padding: 1em; line-height: 1.55; margin: 0; }

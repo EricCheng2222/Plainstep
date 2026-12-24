@@ -100,7 +100,7 @@ For a synthesized document the command examines the authored decisions, before t
 Plainstep uses **translation validation**. It checks individual generated programs against the typed model. For each program, the obligations are
 
 1. Its initial state equals the IR initial state.
-2. For every typed state and input, the program accepts exactly the inputs the IR permits.
+2. For Python and C, the program accepts exactly the inputs the IR permits for every typed state. SystemC and Verilog rely on the environment to supply legal values.
 3. For every accepted pair, its outputs and next state match every field of the IR transition.
 
 The check first rules out contradictory assumptions. It includes unreachable typed states. A difference on such a state is a mismatch in the interface contract, even if it never appears on a trace from reset. Starting from equal reset states, each step preserves equality and produces the same observations. This induction argument extends the result to all legal traces if the entire persistent state passes through the interface. It does not cover out-of-domain values, resource exhaustion, scheduling, I/O, concurrency or undocumented side effects.
@@ -127,6 +127,14 @@ On macOS the Plainstep driver puts the system developer tools first for preproce
 Plainstep selects the Z3 backend when the executable is available and otherwise uses CBMC's default solver. A loop bound here concerns the internal computation of one step. It is independent of the number of steps the system can take. [Unwinding assertions](https://model-checking.github.io/cbmc-training/faq/loop-unwinding.html) must succeed. A timeout or insufficient unwinding yields `UNKNOWN`. No passing result is reported if the expected assertions are missing.
 
 Supply a trusted, self-contained C file implementing the generated header. The contract assumes normal return, no extra assumptions or verification directives, no hidden mutable state and no outside effects. The check covers the generated library interface on CBMC's selected C machine model. The separate stdin runner, an optimizing C compiler, and the deployed binary remain outside this theorem. Use `compare-c` as a complementary check on compiled behavior.
+
+### SystemC
+
+`prove-systemc` reads the supplied C++ header without executing it. The [checker](../plainstep/prove_systemc.py) recognizes the generated module layout, typed ports, method registration, sensitivity lists, rising edge, synchronous reset and register writes. It rejects additional code, missing writes, unsupported operations and changes to this scheduling structure. The combinational method consists of typed local values and explicit signal writes. The checker interprets those expressions independently of the emitter, with unsigned fixed-width arithmetic and truncation at each assignment.
+
+Z3 searches for a differing reset value, output or next-state field over all typed states and legal input values. The reset branch must write constants, so its values are independent of the old state and inputs. Replay the mismatch query with `z3 build/ApbMaster.systemc.smt2` after a verified SystemC build. A different sensitivity list fails the structural check before the solver runs.
+
+This proof assumes the [settled signal contract](integration.md#systemc) and the stated semantics of `bool` and `sc_biguint`. The parser, symbolic encoding, Z3 and those assumptions are trusted. The theorem excludes preprocessing in a larger program, arbitrary C++, the compiler, the actual event scheduler, HLS and physical timing. [Run the testbench](dv.md) to check a concrete executable and its port bindings on specific traces.
 
 ## Recheck the evidence
 

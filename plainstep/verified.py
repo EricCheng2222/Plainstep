@@ -12,6 +12,7 @@ from .ir import SpecError
 from .proof import prove
 from .prove_c import prove_c
 from .prove_python import prove_python
+from .prove_systemc import prove_systemc
 from .review import write_review
 
 
@@ -100,6 +101,9 @@ def verified_build(document, source, spec, out, target, *, depth, timeout_ms, ch
         if target in ("all", "c"):
             if not check("C source", ".c", prove_c, ".harness.c"):
                 return 1
+        if target in ("all", "systemc"):
+            if not check("SystemC source", ".hpp", prove_systemc, ".systemc.smt2"):
+                return 1
         if target in ("all", "verilog"):
             if not check("Verilog step", ".v", compare_verilog, ".step.smt2", xz=True):
                 return 1
@@ -141,6 +145,7 @@ def verified_build(document, source, spec, out, target, *, depth, timeout_ms, ch
             ],
             "scope": [
                 "Source-level checks exclude compiled binaries and the C command-line runner.",
+                "SystemC assumes settled inputs. The C++ compiler and simulation kernel are outside the proof.",
                 "RTL uses one synchronous domain. Integration crossings need a separate check.",
                 "X/Z are unknown masks. Timing, analog effects and tri-state resolution are excluded.",
             ],

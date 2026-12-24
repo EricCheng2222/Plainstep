@@ -1,0 +1,50 @@
+This specification describes an APB slave.
+Its purpose is to expose two read-write registers at byte addresses zero and four and reject every other address.
+
+The system observes whether PSEL.
+The system observes whether PENABLE.
+The system observes whether PWRITE.
+The system observes PADDR as a 32-bit unsigned number.
+The system observes PWDATA as a 32-bit unsigned number.
+The system observes whether the peripheral is ready.
+The system reports whether PREADY.
+The system reports whether PSLVERR.
+The system reports PRDATA as a 32-bit unsigned number.
+
+The system remembers the control register as a 32-bit unsigned number.
+Initially, the control register is zero.
+The system remembers the scratch register as a 32-bit unsigned number.
+Initially, the scratch register is zero.
+
+An access is active exactly when PSEL and PENABLE.
+PREADY exactly when an access is active and the peripheral is ready.
+The address is mapped exactly when PADDR is zero or PADDR is four.
+PSLVERR exactly when PREADY and the address is not mapped.
+A write completes exactly when PREADY and PWRITE and the address is mapped.
+A read completes exactly when PREADY and not (PWRITE) and the address is mapped.
+
+Report PRDATA as follows.
+When a read completes and PADDR is zero, report the control register.
+Otherwise, when a read completes, report the scratch register.
+Otherwise, report zero.
+
+When a write completes and PADDR is zero, the control register becomes PWDATA.
+Otherwise, the control register stays the same.
+When a write completes and PADDR is four, the scratch register becomes PWDATA.
+Otherwise, the scratch register stays the same.
+
+# Setup cycles, stalls, reads and errors cannot change either register.
+Require PREADY is (PSEL and PENABLE and the peripheral is ready).
+Require PSLVERR is (PSEL and PENABLE and PREADY and PADDR is not zero and PADDR is not four).
+Whenever PSEL and PENABLE and PREADY and PWRITE and PADDR is zero, the control register must become PWDATA.
+Whenever PSEL and PENABLE and PREADY and PWRITE and PADDR is four, the scratch register must become PWDATA.
+Whenever not (PREADY and PWRITE and PADDR is zero), the control register must stay the same.
+Whenever not (PREADY and PWRITE and PADDR is four), the scratch register must stay the same.
+Whenever PREADY and not (PWRITE) and PADDR is zero, PRDATA must equal the control register.
+Whenever PREADY and not (PWRITE) and PADDR is four, PRDATA must equal the scratch register.
+Whenever not (a read completes), PRDATA must equal zero.
+
+Show an example where an access is active and not (PREADY) and PWRITE.
+Show an example where a read completes and PRDATA is not zero.
+Show an example where PSLVERR and PWRITE.
+Show an example where PSLVERR and not (PWRITE).

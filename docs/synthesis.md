@@ -142,6 +142,7 @@ With CBMC and the RTL tools installed, add the generated implementations to the 
 plainstep prove examples/synthesis/dispatch.english --strict \
   --formal-python build/ParallelDispatcher.py \
   --formal-c build/ParallelDispatcher.c \
+  --formal-systemc build/ParallelDispatcher.hpp \
   --verilog build/ParallelDispatcher.v --clocked \
   --report build/dispatch.html
 ```

@@ -14,12 +14,15 @@ The build proves the IR safety checks by induction, requires a witness for every
 | `verilog` | Check the standalone step and top module with Yosys and Z3. Compare every output and next-state bit. Check reset when present. Prove the safety claims again by induction using the wrapper's actual transitions. Include unknown masks. |
 | `python` | Prove the supported Python source against the IR with Z3. |
 | `c` | Use CBMC 6 or later on the C step implementation with the generated header. This excludes the command-line runner. |
+| `systemc` | Validate ports, method sensitivity, reset and clock connections. Prove the supported two-valued source expressions against the IR with Z3. The SystemC library is only needed to execute a simulation. |
 | `json` | Prove the IR and compare its serialized data with the model. |
-| `all` | Default. Run all selected implementation proofs. Requires both Yosys and CBMC. |
+| `all` | Default. Run Python, C, SystemC and Verilog checks and compare the JSON IR. Requires Yosys and CBMC. |
 
 Open `build/FairArbiter.review.html` offline. `FairArbiter.proof.json` lists the checked files, SHA-256 hashes, obligations and assumptions. Check the hashes before reusing old evidence. A later plain compile or hand edit can change the files. The manifest is unsigned. The proofs cover supported source semantics, excluding compiled binaries, technology mapping and physical timing.
 
-Replay a query file with `z3 build/FairArbiter.rtl.smt2`. Read the expected answers in the comments. A feasible context should return `sat`, and a search for a violation should return `unsat`. The build also exports model, policy, step and Python queries when applicable, and a C harness for CBMC. See [formal semantics](semantics.md).
+Replay a query file with `z3 build/FairArbiter.rtl.smt2`. Read the expected answers in the comments. A feasible context should return `sat`, and a search for a violation should return `unsat`. The build also exports model, policy, step, Python and SystemC queries when applicable, and a C harness for CBMC. See [formal semantics](semantics.md).
+
+Run [simulation-based verification](dv.md) separately to exercise the compiled model and surrounding connections. For example, `uv run python -m examples.apb.run --waves` checks the linked APB models with Z3, then drives a pair of generated RTL modules in Icarus. The scoreboard uses expected values from a separate transaction model. A verified build never silently counts a simulation as a proof.
 
 ## Read a timing chart
 
@@ -28,6 +31,7 @@ Replay a query file with `z3 build/FairArbiter.rtl.smt2`. Read the expected answ
 ```sh
 plainstep chart examples/synthesis/arbiter.english -o build/arbiter.html
 plainstep chart examples/dual_fetch.english --trace examples/dual_fetch.jsonl -o build/fetch.html
+plainstep chart examples/APB_master.english --trace examples/APB_master.jsonl -o build/apb.html
 plainstep chart examples/overflow.english -o build/failure.html
 ```
 

@@ -2,7 +2,7 @@
 
 ## Shared vocabulary
 
-Compile a document with `plainstep compile examples/buffer.english -o build`. The default emits all targets. Select one with `--target c`, `--target python`, `--target verilog` or `--target json`. The compiler uses the same typed model for all targets. A leading article is removed from English names. Words are joined into PascalCase for the system and lowercase with underscores for signals. The model's `phrases` dictionary maps symbols back to their original terms. Collisions are errors.
+Compile a document with `plainstep compile examples/buffer.english -o build`. The default emits all targets. Select one with `--target c`, `--target python`, `--target systemc`, `--target verilog` or `--target json`. The compiler uses the same typed model for all targets. A leading article is removed from English names. Words are joined into PascalCase for the system and lowercase with underscores for signals. The model's `phrases` dictionary maps symbols back to their original terms. Collisions are errors.
 
 | English | Symbol | Verilog step port |
 | --- | --- | --- |
@@ -118,6 +118,30 @@ Facts use `bool`. Choice constants use the prefix `ps_<Name>_choice_`. Choices a
 
 The [handwritten C buffer](../examples/implementations/buffer.c) demonstrates the same interface. `compare-c` compiles a trusted, self-contained C source file against a fresh header in a temporary directory and runs a separate enumeration program. Use `--cc clang` or another C compiler executable if needed. Leave standard output to the checker. The adapter must accept legal pairs and reject pairs excluded by assumptions. The same one-million-pair default and `--limit` option apply as for Python. This is exhaustive testing of the compiled binary under an explicit, deterministic state contract. It cannot rule out undefined behavior, hidden state, or differences between compilers. Only execute trusted C code.
 
+## SystemC
+
+```sh
+plainstep compile examples/APB_slave.english --target systemc --verified -o build
+plainstep prove-systemc examples/APB_slave.english build/ApbSlave.hpp
+plainstep dv examples/APB_slave.english --trace examples/APB_slave.jsonl \
+  --systemc build/ApbSlave.hpp --run systemc --waves
+```
+
+Include [`ApbSlave.hpp`](../examples/systemc/ApbSlave.hpp) in a C++17 simulation and instantiate `ps_ApbSlave slave("slave")`. Bind each port to a signal, including the exposed state outputs. See the [complete wired example](../examples/apb/pair_tb.cpp). A stateless module has no clock or reset.
+
+| Port | Type and meaning |
+| --- | --- |
+| `clk`, `rst` | `sc_in<bool>` for the clock and active-high synchronous reset |
+| `i_…` | `sc_in<T>` for the current inputs |
+| `o_…` | `sc_out<T>` for combinational outputs using the old state |
+| `s_…` | `sc_out<T>` for the registered state, visible after the edge settles |
+
+Facts use `bool`. Unsigned words and choices use `sc_dt::sc_biguint<W>` with the declared width or the minimum choice width. Choices start at zero in declaration order. Drive legal, two-valued encodings. Every intermediate calculation wraps to its declared width.
+
+Assert reset across a rising edge before normal execution. Drive data and reset away from the rising edge. Let the combinational methods and signal updates settle before sampling outputs and raising the clock. Let state settle again before checking the update. The generated bench advances one nanosecond at each phase to allow all delta cycles to run. That interval is a testbench convention.
+
+See [source proof scope](semantics.md#systemc) and [simulator setup](dv.md). The implementation models cycle-level behavior. It supplies neither a TLM socket nor an HLS guarantee.
+
 ## Verilog-2005
 
 `build/OneWordBuffer.v` contains two modules. Both use unsigned packed words with bit 0 least significant. Booleans use one bit. Enum values are their zero-based declaration indices, using the minimum width. Drive only valid encodings on normal cycles.
@@ -172,4 +196,4 @@ See [the IR types](../plainstep/ir.py) and [the reference interpreter](../plains
 
 ## Command status
 
-Status 0 indicates success, 1 indicates a failed check, incomplete proof or missing strict goal, and 2 indicates a usage, compilation, input, trace comparison or tool error. A successful `check` means the source is well formed. Use `prove` to verify claims. The `--python`, `--c` and `--verilog` options on `prove` include implementation checks in the report and command status, independently of the safety result.
+Status 0 indicates success, 1 indicates a failed check, incomplete proof or missing strict goal, and 2 indicates a usage, compilation, input, trace comparison or tool error. A successful `check` means the source is well formed. Use `prove` to verify claims. The `--python`, `--c`, `--formal-python`, `--formal-c`, `--formal-systemc` and `--verilog` options on `prove` include implementation checks in the report and command status, independently of the safety result.

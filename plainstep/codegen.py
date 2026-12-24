@@ -6,6 +6,7 @@ from pathlib import Path
 from .c_runner import main_source
 from .cgen import C
 from .ir import BOOL, Model
+from .systemc import source as systemc_source
 
 _OPERATORS = {
     "add": "+",
@@ -204,7 +205,7 @@ class Verilog:
 
 def emit(model, directory, *, target="legacy"):
     """The two-argument Python API retains its original three return paths."""
-    if target not in ("all", "legacy", "c", "python", "verilog", "json"):
+    if target not in ("all", "legacy", "c", "python", "verilog", "systemc", "json"):
         raise ValueError(f"unknown target {target!r}")
     files = {}
     if target in ("all", "legacy", "python"):
@@ -218,6 +219,8 @@ def emit(model, directory, *, target="legacy"):
         files[".h"] = c.header()
         files[".c"] = c.source()
         files["_main.c"] = main_source(model)
+    if target in ("all", "systemc"):
+        files[".hpp"] = systemc_source(model)
     target = Path(directory)
     target.mkdir(parents=True, exist_ok=True)
     paths = []

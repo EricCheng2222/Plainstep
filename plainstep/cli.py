@@ -47,14 +47,16 @@ def arguments():
     probe.add_argument(
         "--timeout", type=positive, default=5000, help="milliseconds per solver query"
     )
-    build = command("compile", "Emit C11, Python, Verilog-2005 and typed JSON IR")
+    build = command("compile", "Emit C11, Python, Verilog-2005, SystemC and typed JSON IR")
     for p in (synth, build):
         p.add_argument(
             "--no-ties",
             action="store_true",
             help="fail if equally preferred winning actions remain",
         )
-    build.add_argument("--target", choices=("all", "c", "python", "verilog", "json"), default="all")
+    build.add_argument(
+        "--target", choices=("all", "c", "python", "verilog", "systemc", "json"), default="all"
+    )
     build.add_argument("-o", "--out", type=Path, default=Path("build"), help="output directory")
     build.add_argument(
         "--verified",
@@ -70,6 +72,40 @@ def arguments():
     build.add_argument(
         "--timeout", type=positive, help="verified build milliseconds per query (30000)"
     )
+    dv = command("dv", "Generate self-checking SystemVerilog and SystemC simulation code")
+    dv.add_argument("-o", "--out", type=Path, help="output directory (default build/dv/NAME)")
+    dv.add_argument(
+        "--trace",
+        type=Path,
+        action="append",
+        default=[],
+        help="replay a JSONL trace from reset (repeatable)",
+    )
+    dv.add_argument("--cycles", type=int, help="additional random cycles (100, or 0 with --trace)")
+    dv.add_argument("--seed", type=int, default=1, help="random seed (default 1)")
+    dv.add_argument(
+        "--goals", action="store_true", help="add solver witnesses and any counterexample"
+    )
+    dv.add_argument("--depth", type=positive, default=12, help="maximum solver witness depth")
+    dv.add_argument("--strict", action="store_true", help="fail on uncovered triggers or scenarios")
+    dv.add_argument(
+        "--run",
+        choices=("icarus", "systemc", "verilator", "both", "all"),
+        nargs="?",
+        const="icarus",
+        help="execute trusted designs (both = Icarus and SystemC)",
+    )
+    dv.add_argument(
+        "--rtl", type=Path, help="use a trusted, self-contained wrapper instead of generated RTL"
+    )
+    dv.add_argument(
+        "--systemc", type=Path, help="use a trusted SystemC header instead of generated code"
+    )
+    dv.add_argument(
+        "--systemc-home", type=Path, help="SystemC installation prefix (or SYSTEMC_HOME)"
+    )
+    dv.add_argument("--waves", action="store_true", help="capture VCD waveforms with --run")
+    dv.add_argument("--timeout", type=positive, default=120, help="seconds per build or simulation")
     run = command("run", "Replay JSON Lines from reset, checking any supplied observations")
     run.add_argument("trace", nargs="?", default="-", help="JSONL file or - for stdin")
     chart = command("chart", "Render timing windows and interactive trace charts in offline HTML")
@@ -105,7 +141,14 @@ def arguments():
         "--formal-python", type=Path, help="prove the supported Python source equivalent using Z3"
     )
     proof.add_argument("--formal-c", type=Path, help="prove C source equivalent using CBMC")
-    for language, tool, flag in (("python", "Z3", "--smt2"), ("c", "CBMC", "--harness")):
+    proof.add_argument(
+        "--formal-systemc", type=Path, help="check a generated SystemC header with Z3"
+    )
+    for language, tool, flag in (
+        ("python", "Z3", "--smt2"),
+        ("c", "CBMC", "--harness"),
+        ("systemc", "Z3", "--smt2"),
+    ):
         p = command(
             f"prove-{language}",
             f"Prove {language} implementation agreement with the IR using {tool}",
@@ -191,6 +234,7 @@ def _prove(args, document, source):
     from .proof import prove
     from .prove_c import prove_c
     from .prove_python import prove_python
+    from .prove_systemc import prove_systemc
     from .review import write_review
 
     m = document.model
@@ -200,7 +244,15 @@ def _prove(args, document, source):
         raise SpecError("--xz and --unknown-input need --verilog")
     sources = {
         p
-        for p in (args.spec, args.python, args.c, args.verilog, args.formal_python, args.formal_c)
+        for p in (
+            args.spec,
+            args.python,
+            args.c,
+            args.verilog,
+            args.formal_python,
+            args.formal_c,
+            args.formal_systemc,
+        )
         if p
     }
     destinations = [p for p in (args.smt2, args.report) if p]
@@ -241,6 +293,7 @@ def _prove(args, document, source):
         ("Verilog", args.verilog),
         ("Python source", args.formal_python),
         ("C source", args.formal_c),
+        ("SystemC source", args.formal_systemc),
     ):
         if not path:
             continue
@@ -253,6 +306,8 @@ def _prove(args, document, source):
             check = prove_python(m, path, args.timeout)
         elif language == "C source":
             check = prove_c(m, path, args.timeout)
+        elif language == "SystemC source":
+            check = prove_systemc(m, path, args.timeout)
         else:
             check = compare_verilog(
                 m, path, args.timeout, args.clocked, xz=args.xz, unknown_inputs=args.unknown_input
@@ -389,13 +444,22 @@ def main(argv=None):
                 return _run(model, stream)
         elif args.command == "chart":
             return _chart(args, document, source)
+        elif args.command == "dv":
+            from .dv import design_verification
+
+            return design_verification(document, args)
         elif args.command == "prove":
             return _prove(args, document, source)
-        elif args.command in ("prove-python", "prove-c"):
+        elif args.command in ("prove-python", "prove-c", "prove-systemc"):
             from .prove_c import prove_c
             from .prove_python import prove_python
+            from .prove_systemc import prove_systemc
 
-            checker = prove_c if args.command == "prove-c" else prove_python
+            checker = {
+                "prove-c": prove_c,
+                "prove-python": prove_python,
+                "prove-systemc": prove_systemc,
+            }[args.command]
             if args.export:
                 paths = (args.spec, args.adapter, args.adapter.with_name(model.name + ".h"))
                 if args.export.resolve() in {p.resolve() for p in paths}:

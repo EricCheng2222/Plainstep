@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#052e2c">
   <title>Introduction to Plainstep</title>
-  <meta name="description" content="See how a controlled English specification becomes a working bus arbiter in Python, C11 and Verilog. Try the schedule, inspect the rules and read the proof.">
+  <meta name="description" content="Compile controlled English into Python, C11, SystemC and Verilog. Try a bus arbiter, inspect its proof and follow an APB transfer through simulation.">
   <meta property="og:title" content="Plainstep">
-  <meta property="og:description" content="Write hardware and software requirements in controlled English. Try a working bus arbiter and inspect its proof.">
+  <meta property="og:description" content="Write hardware and software requirements in controlled English. Try a bus arbiter and inspect a SystemC and Verilog simulation of an APB transfer.">
   <meta property="og:image" content="https://ericcheng2222.github.io/Plainstep/slides/cover.webp">
   <link rel="stylesheet" href="slides/deck.css">
   <script src="slides/deck.js" defer></script>
@@ -17,13 +17,13 @@
     <section class="slide cover" id="intro" aria-labelledby="t1">
       <div>
         <h1 id="t1">Plainstep</h1>
-        <p>Turn controlled English into Python, C and Verilog</p>
+        <p>Turn controlled English into Python, C, SystemC and Verilog</p>
         <a class="repo" href="https://github.com/EricCheng2222/Plainstep">github.com/EricCheng2222/Plainstep</a>
       </div>
       <img src="slides/cover.webp" alt="Lines on a sheet of paper become copper traces leading into a chip.">
       <aside hidden>
         <p>Ask the audience to think about the last time a requirement left a developer guessing. What would change if the team could read the rules the compiler actually used?</p>
-        <p>Plainstep handles a defined subset of English for finite systems. We’ll follow one small controller through the entire process.</p>
+        <p>Plainstep handles a defined subset of English for finite systems. We’ll follow a bus arbiter from requirements to code, then connect two APB devices in simulation.</p>
         <a href="https://github.com/EricCheng2222/Plainstep">Project overview</a>
       </aside>
     </section>
@@ -157,20 +157,23 @@
     </section>
 
     <section class="slide" id="compile" aria-labelledby="t7">
-      <h2 id="t7">One model drives three implementations</h2>
-      <p class="lead">Plainstep compiles the expanded rules into a typed intermediate representation (IR). Each target uses the same state and inputs.</p>
+      <h2 id="t7">One model drives four implementations</h2>
+      <p class="lead">The typed intermediate representation (IR) defines one step for all four targets.</p>
       <table class="targets">
         <thead><tr><th>Target</th><th>Generated files</th><th>One cycle</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Python</th><td>FairArbiter.py</td><td>Call <code>step(state, inputs)</code> to get the grant and next state.</td></tr>
-          <tr><th scope="row">C11</th><td>FairArbiter.c<br>FairArbiter.h</td><td>Call <code>ps_FairArbiter_step</code> with typed structures.</td></tr>
-          <tr><th scope="row">Verilog</th><td>FairArbiter.v</td><td>Sample the grant before the rising clock edge updates the register.</td></tr>
+          <tr><th scope="row">Python</th><td>FairArbiter.py</td><td>Call <code>step(state, inputs)</code>.</td></tr>
+          <tr><th scope="row">C11</th><td>FairArbiter.c<br>FairArbiter.h</td><td>Pass typed structures to <code>ps_FairArbiter_step</code>.</td></tr>
+          <tr><th scope="row">SystemC</th><td>FairArbiter.hpp</td><td>Let signals settle, then read the grant.</td></tr>
+          <tr><th scope="row">Verilog</th><td>FairArbiter.v</td><td>Sample the grant before the rising edge.</td></tr>
         </tbody>
       </table>
-      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/verilog/FairArbiter.v">See the generated Verilog</a>
-        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/integration.md">Explore the software interfaces</a></footer>
+      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/systemc/FairArbiter.hpp">Generated SystemC</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/verilog/FairArbiter.v">Generated Verilog</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/integration.md">All interfaces</a></footer>
       <aside hidden>
         <p>The controller reads inputs and old state together. The grant is visible before the state changes. Software passes the next state into the following call. The hardware wrapper keeps it in a register.</p>
+        <p>Run plainstep compile examples/synthesis/arbiter.english --target systemc --verified to produce the C++ header and its proof. The model has a combinational method and a rising-edge method. Bind signals to every port, including the state output.</p>
         <p>The compiler also emits JSON for tools that consume the typed model. Explicit rules and synthesized decisions use the same backends.</p>
         <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/integration.md">Interfaces and timing</a>
       </aside>
@@ -182,13 +185,13 @@
       <dl class="rows proofs">
         <dt>Synthesis</dt><dd>Z3 checks that the selected actions preserve the deadlines and honor the read preference whenever possible.</dd>
         <dt>Behavior</dt><dd>Induction proves all five arbiter requirements for every legal input sequence from reset.</dd>
-        <dt>Generated code</dt><dd>Z3 checked Python and CBMC checked C against the IR. Yosys and Z3 checked both Verilog modules and proved the five requirements directly on the clocked RTL.</dd>
+        <dt>Generated code</dt><dd>Z3 checked the Python and SystemC source subsets. CBMC checked C. Yosys and Z3 checked both Verilog modules and proved the five requirements on the clocked RTL.</dd>
       </dl>
       <footer><a href="slides/arbiter-review.html">Read the arbiter proof report</a>
         <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/semantics.md">Check the proof assumptions</a></footer>
       <aside hidden>
         <p>Run compile --verified to check the generated files before publishing them to the output directory. Plainstep saves the queries for replay. Use prove with an adapter to check an existing file.</p>
-        <p>These results concern the supported software source and the hardware model. Physical timing and compiled machine code are outside this proof. Ask whether the team intended a waiting bound or a stronger fairness guarantee.</p>
+        <p>The SystemC check inspects the process wiring and compares reset, outputs and updates with the IR under settled inputs. The C++ compiler, simulation kernel and physical timing remain outside the proof. Ask whether the team intended a waiting bound or a stronger fairness guarantee.</p>
         <a href="slides/arbiter-review.html">Formal results for this example</a>
       </aside>
     </section>
@@ -241,6 +244,51 @@
       </aside>
     </section>
 
+    <section class="slide" id="apb" aria-labelledby="t13">
+      <h2 id="t13">When does an APB write take effect?</h2>
+      <p class="lead">The master writes <code>0x12345678</code> to address 0. The slave needs two more cycles. The master holds the address and data steady while it waits.</p>
+      <table class="timeline apb-trace" aria-label="First write and read in the APB trace">
+        <thead><tr><th scope="row">Trace step</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Phase</th><td>Setup</td><td>Access</td><td>Access</td><td>Access</td><td>Setup</td><td>Access</td></tr>
+          <tr><th scope="row">PWRITE</th><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td></tr>
+          <tr><th scope="row">PREADY</th><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td>1</td></tr>
+          <tr><th scope="row">Bus action</th><td>–</td><td>Wait</td><td>Wait</td><td class="write">Write</td><td>–</td><td class="read">Read</td></tr>
+        </tbody>
+      </table>
+      <p class="finding">The write takes effect at <strong>step 4</strong>. At <strong>step 6</strong>, the master reads back <strong>0x12345678</strong>.</p>
+      <footer><a href="slides/apb-review.html#timing">Inspect all 29 steps</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/APB_master.english">Master specification</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/APB_slave.english">Slave specification</a></footer>
+      <aside hidden>
+        <p>APB is the Advanced Peripheral Bus. The master accepts the first request at step 0. PSEL stays high for the six steps shown. PENABLE is high during access. Completion needs PSEL, PENABLE and PREADY together.</p>
+        <p>The next request is already waiting. The master accepts that read on the write’s completion edge and goes straight to setup. The independent transaction model expects the old register value through step 3 and the new value after step 4.</p>
+        <p>Open the chart and select step 6. Its decimal read result, 305419896, is hexadecimal 0x12345678. In this example, accesses to addresses other than 0 or 4 must report an error and preserve both registers.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep/tree/main/examples/apb">APB example and transaction model</a>
+      </aside>
+    </section>
+
+    <section class="slide dark" id="dv" aria-labelledby="t14">
+      <h2 id="t14">What does simulation add?</h2>
+      <p class="lead">A proof can check a transition rule. A simulation can expose a miswired port when two compiled blocks exchange real signals.</p>
+      <dl class="rows dv-steps">
+        <dt>Generate</dt><dd><code>plainstep dv</code> builds SystemVerilog and SystemC testbenches. Both compare outputs before the edge and state after it.</dd>
+        <dt>Connect</dt><dd>The APB example wires the master to the slave. A separate register model predicts each response and checks for unintended writes.</dd>
+        <dt>Observe</dt><dd>Icarus, Verilator and SystemC agreed on <strong>10 transfers</strong>, <strong>7 wait cycles</strong> and <strong>2 expected errors</strong> in the 29-step run.</dd>
+      </dl>
+      <p class="run-pair"><code>uv run python -m examples.apb.run <span>--run all --waves</span></code></p>
+      <footer><a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/dv.md">Set up simulation</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/apb/pair_tb.sv">SystemVerilog bench</a>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/apb/pair_tb.cpp">SystemC bench</a></footer>
+      <aside hidden>
+        <p>First run uv run plainstep dv examples/APB_master.english --goals --cycles 1000 --seed 42 --strict --run icarus --waves. This generates tests for one block from solver witnesses and seeded inputs. A passive monitor counts actual triggers and checks the claims.</p>
+        <p>The command on this slide runs the connected pair. It checks 18 properties of the combined IR plus reset, then uses a separately written scoreboard in simulation. The two errors exercise an unmapped write and a misaligned read.</p>
+        <p>For a longer run, add --extra-transfers 1000 --seed 42. All three simulators completed 1,010 transfers across 6,534 cycles. The generated transaction plan includes waits, idle gaps and invalid addresses.</p>
+        <p>Test coverage counts observed scenarios. Even if all goals are hit, other input sequences remain untested. The protocol permits waiting forever if the peripheral never becomes ready.</p>
+        <a href="https://github.com/EricCheng2222/Plainstep/blob/main/examples/apb/check_link.py">Connected IR checks</a>
+      </aside>
+    </section>
+
     <section class="slide" id="try" aria-labelledby="t9">
       <h2 id="t9">Try Plainstep on the bus arbiter</h2>
       <p class="lead">Run these commands on macOS or Linux with Git and <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>.</p>
@@ -256,7 +304,7 @@ uv run --extra rtl plainstep compile "$spec" --verified --challenge \
         <a href="https://github.com/EricCheng2222/Plainstep#try-it">Setup and verification</a>
         <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/synthesis.md">More examples</a></footer>
       <aside hidden>
-        <p>The final command checks the model, the choices and the emitted Verilog. To check a file later, run plainstep compare-verilog "$spec" build/FairArbiter.v --clocked --xz. Omit --target verilog from the build to include Python and C. C verification needs CBMC.</p>
+        <p>The final command checks the model, the choices and the emitted Verilog. To check a file later, run plainstep compare-verilog "$spec" build/FairArbiter.v --clocked --xz. Omit --target verilog from the build to include Python, C and SystemC. C verification needs CBMC.</p>
         <p>For a second experiment, change the preference from reading to writing and run expand again. The first grant under contention changes. Both deadlines still hold.</p>
         <a href="https://github.com/EricCheng2222/Plainstep/blob/main/docs/synthesis.md">Synthesis walkthrough</a>
       </aside>

@@ -162,3 +162,32 @@ def test_published_demo_and_review_follow_generated_arbiter(tmp_path):
     assert chart.editor
     for case in chart.traces:
         assert list(replay(model, StringIO(case["trace"])))
+
+
+def test_published_apb_chart_and_slide_match_the_checked_trace():
+    from xml.etree import ElementTree
+
+    model = load("examples/APB_master.english")
+    chart = read_chart(Path("docs/slides/apb-review.html"))
+    cases = [list(replay(model, StringIO(case["trace"]))) for case in chart.traces]
+    supplied = Path("examples/APB_master.jsonl").read_text()
+    assert cases[0] == list(replay(model, StringIO(supplied)))
+    assert len(cases[0]) == 29
+    html = Path("docs/index.html").read_text()
+    start = html.index('<table class="timeline apb-trace"')
+    table = ElementTree.fromstring(html[start : html.index("</table>", start) + len("</table>")])
+    rows = [[cell.text for cell in row] for row in table.iter("tr")]
+    assert rows[0] == ["Trace step", "1", "2", "3", "4", "5", "6"]
+    for index, frame in enumerate(cases[0][1:7], 1):
+        write = frame.outputs["pwrite"]
+        ready = frame.inputs["pready"]
+        action = "Wait" if frame.outputs["penable"] else "–"
+        if ready:
+            action = "Write" if write else "Read"
+        assert [row[index] for row in rows[1:]] == [
+            frame.state["phase"].title(),
+            str(int(write)),
+            str(int(ready)),
+            action,
+        ]
+    assert cases[0][6].outputs["read_result"] == 0x12345678
