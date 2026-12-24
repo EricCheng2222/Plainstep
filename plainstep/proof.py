@@ -9,7 +9,7 @@ import z3
 
 from .ir import Model, SpecError
 from .runtime import Frame, Machine
-from .symbolic import read, unroll
+from .symbolic import all_of, any_of, read, unroll
 
 
 @dataclass
@@ -103,7 +103,7 @@ def prove(model: Model, depth=12, timeout_ms=5000, smt2: Path | None = None) -> 
         result.depth = i + 1
         # Each iteration either records at least one new goal or exits.
         while missing:
-            any_goal = z3.Or(*(frame.goals[label] for label in sorted(missing)))
+            any_goal = any_of(*(frame.goals[label] for label in sorted(missing)))
             hit, solution, _, _ = _query(base, any_goal)
             if hit != z3.sat:
                 break
@@ -117,7 +117,7 @@ def prove(model: Model, depth=12, timeout_ms=5000, smt2: Path | None = None) -> 
 
         if result.status == "unknown":
             # Earlier frames are included so the exported base is standalone.
-            violation = z3.Not(z3.And(*(f.safe for f in frames)))
+            violation = z3.Not(all_of(*(f.safe for f in frames)))
             status, solution, reason, script = _query(base, violation, export)
             save("Failure from reset", status, script)
             if status == z3.sat:

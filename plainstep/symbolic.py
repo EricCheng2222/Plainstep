@@ -31,6 +31,23 @@ _OPS = {
 }
 
 
+def all_of(*terms):
+    """SMT-LIB's and/or operators need two or more operands.
+
+    Z3 also accepts zero or one. Its printer spells a nullary And as the
+    undeclared symbol 'and', so normalize the short cases before export.
+    """
+    if len(terms) < 2:
+        return terms[0] if terms else z3.BoolVal(True)
+    return z3.And(*terms)
+
+
+def any_of(*terms):
+    if len(terms) < 2:
+        return terms[0] if terms else z3.BoolVal(False)
+    return z3.Or(*terms)
+
+
 def variable(typ, name):
     return z3.Bool(name) if typ == BOOL else z3.BitVec(name, typ.width)
 
@@ -143,6 +160,6 @@ def unroll(model, index, reset=False):
         {s.name: env[s.name] for s in model.outputs},
         following,
         constraints,
-        z3.And(*checks),
+        all_of(*checks),
         goals,
     )

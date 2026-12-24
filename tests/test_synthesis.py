@@ -14,10 +14,11 @@ import z3
 from plainstep import SpecError, compile_document, compile_text, load, synthesis
 from plainstep.behavior import expand
 from plainstep.cli import main
-from plainstep.codegen import Verilog
+from plainstep.codegen import Verilog, emit
 from plainstep.proof import prove
+from plainstep.prove_python import prove_python
 from plainstep.runtime import Machine
-from plainstep.symbolic import unroll
+from plainstep.symbolic import all_of, any_of, unroll
 
 ROOT = Path("examples/synthesis")
 EXAMPLES = sorted(ROOT.glob("*.english"))
@@ -26,6 +27,21 @@ BOTH = (False, True)
 
 def source(name):
     return (ROOT / f"{name}.english").read_text()
+
+
+def test_exported_boolean_identities_are_valid_smtlib(tmp_path):
+    # The Z3 parser tolerates bare 'and' and 'or' symbols. Other solvers
+    # require Boolean constants when a conjunction or disjunction is empty.
+    assert z3.is_true(all_of()) and z3.is_false(any_of())
+    x = z3.Bool("x")
+    assert all_of(x).eq(x) and any_of(x).eq(x)
+    doc = compile_document(source("issue"), include_certificate=True)
+    py = emit(doc.model, tmp_path, target="python")[0]
+    script = tmp_path / "python.smt2"
+    assert prove_python(doc.model, py, export=script).status == "proved"
+    for smt2 in (doc.certificate, script.read_text()):
+        formulas = re.sub(r";[^\n]*", "", smt2)
+        assert not re.search(r"(?<!\()\b(?:and|or)\b", formulas)
 
 
 @pytest.mark.parametrize("path", EXAMPLES)

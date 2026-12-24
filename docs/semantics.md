@@ -122,6 +122,8 @@ cd build
 cbmc OneWordBuffer.c OneWordBuffer_proof.c --c11 --unwind 257 --unwinding-assertions --z3
 ```
 
+On macOS the Plainstep driver puts the system developer tools first for preprocessing. If a direct CBMC replay picks up a different Clang installation, prefix the command with `PATH="/usr/bin:/bin:$PATH"` to match the driver.
+
 Plainstep selects the Z3 backend when the executable is available and otherwise uses CBMC's default solver. A loop bound here concerns the internal computation of one step. It is independent of the number of steps the system can take. [Unwinding assertions](https://model-checking.github.io/cbmc-training/faq/loop-unwinding.html) must succeed. A timeout or insufficient unwinding yields `UNKNOWN`. No passing result is reported if the expected assertions are missing.
 
 Supply a trusted, self-contained C file implementing the generated header. The contract assumes normal return, no extra assumptions or verification directives, no hidden mutable state and no outside effects. The check covers the generated library interface on CBMC's selected C machine model. The separate stdin runner, an optimizing C compiler, and the deployed binary remain outside this theorem. Use `compare-c` as a complementary check on compiled behavior.

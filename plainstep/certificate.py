@@ -9,7 +9,7 @@ import z3
 from .contract import TIMEOUT, Contract, Feature, checked
 from .game import Strategy, show_action, show_state
 from .ir import BOOL, Model, SpecError
-from .symbolic import environment, literal, read, term, timers, unroll
+from .symbolic import all_of, any_of, environment, literal, read, term, timers, unroll
 
 
 def _relation(m, state, history, values, stored):
@@ -21,7 +21,7 @@ def _relation(m, state, history, values, stored):
     for claim, age in zip(m.monitors, values[len(values) - len(m.monitors) :], strict=True):
         bits = history[claim.label]
         equal.append(bits == 0 if not age else z3.LShR(bits, age - 1) == 1)
-    return z3.And(equal)
+    return all_of(*equal)
 
 
 def _rank(contract, actual, selected, other):
@@ -139,7 +139,7 @@ class Certificate:
             (current, timers(contract.model, 2)),
         ):
             solver.add(*(v == shared[k] for k, v in group.items()))
-        wins = z3.And(other.safe, z3.Not(z3.Or(self.excluded)))
+        wins = z3.And(other.safe, z3.Not(any_of(*self.excluded)))
         earlier, tie = _rank(contract, m, f, other)
         better = z3.And(wins, earlier)
         alternative = z3.And(wins, tie)
@@ -167,7 +167,7 @@ class Certificate:
                     other.inputs[d.port.name] == literal(d.port.type, v)
                     for d, v in zip(contract.decisions, row.tied_with, strict=True)
                 ]
-                ties_ok = z3.Implies(z3.And(same), alternative)
+                ties_ok = z3.Implies(all_of(*same), alternative)
             cases[row.state].append(z3.And(*conditions, *actions, following, ties_ok))
 
         for state in strategy.states:
@@ -175,7 +175,7 @@ class Certificate:
             solver.add(_relation(m, f.state, current, state, stored))
             if self._query(solver, f"State {state} admits a legal input") != z3.sat:
                 raise SpecError("synthesis certificate has an empty state or input domain")
-            solver.add(z3.Or(z3.Not(f.safe), z3.Not(z3.Or(cases[state])), better))
+            solver.add(z3.Or(z3.Not(f.safe), z3.Not(any_of(*cases[state])), better))
             if self._query(solver, f"Unsafe, mismatched or suboptimal move at {state}") != z3.unsat:
                 solution = solver.model()
                 inputs = {s.name: read(solution, f.inputs[s.name], s.type) for s in m.inputs}

@@ -13,7 +13,7 @@ from .compiler import Checker
 from .english import English
 from .ir import BOOL, Equation, Expr, Model, Signal, SpecError, Value
 from .reading import _CONNECTIVES
-from .symbolic import domain, environment, literal, read, signals, term
+from .symbolic import any_of, domain, environment, literal, read, signals, term
 
 # These are search budgets. Crossing a budget says nothing about realizability.
 MAX_ACTIONS = 256
@@ -247,8 +247,11 @@ def observations(contract: Contract, tests: list[Feature]) -> list[Observation]:
         example = {s.name: read(witness, inputs[s.name], s.type) for s in contract.inputs}
         result.append(Observation(values, example))
         solver.add(
-            z3.Or(
-                [t != literal(f.expr.type, v) for t, f, v in zip(terms, tests, values, strict=True)]
+            any_of(
+                *(
+                    t != literal(f.expr.type, v)
+                    for t, f, v in zip(terms, tests, values, strict=True)
+                )
             )
         )
     if not result:

@@ -11,7 +11,7 @@ import z3
 
 from .compare import Comparison
 from .ir import BOOL, SpecError
-from .symbolic import literal, read
+from .symbolic import all_of, any_of, literal, read
 from .translation import feasible, reference
 
 
@@ -102,7 +102,7 @@ def _compare(node, op, a, b):
             _unsupported(node)
         return z3.BoolVal((a is b) == isinstance(op, ast.Is))
     if isinstance(op, ast.In) and z3.is_string(a) and type(b) is tuple:
-        return z3.Or(*(a == z3.StringVal(item) for item in b))
+        return any_of(*(a == z3.StringVal(item) for item in b))
     if type(a) is frozenset and type(b) is frozenset:
         if not isinstance(op, (ast.Eq, ast.NotEq)):
             _unsupported(node)
@@ -203,7 +203,7 @@ class Expressions:
                 b = self.eval(right)
                 comparisons.append(_compare(node, op, a, b))
                 a = b
-            return z3.And(*comparisons)
+            return all_of(*comparisons)
         if isinstance(node, ast.IfExp):
             cond = _bool(self.eval(node.test), node)
             a, b = _align(self.eval(node.body), self.eval(node.orelse), node)
@@ -260,7 +260,7 @@ class Expressions:
             _unsupported(last)
         outputs, following = last.value.elts
         return (
-            z3.Not(z3.Or(*guards)),
+            z3.Not(any_of(*guards)),
             self.fields(outputs, model.outputs),
             self.fields(following, model.states),
         )
